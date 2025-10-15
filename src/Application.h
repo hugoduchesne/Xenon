@@ -1,0 +1,135 @@
+/**
+ * @file Application.h
+ * @brief Classe principale de l'application Xenon (éditeur de scène 3D)
+ * @date 2025-01-12
+ */
+
+#pragma once
+
+#include "core/EventSystem.h"
+#include "core/InputManager.h"
+#include "core/events.h"
+#include "editor/History.h"
+#include "ofMain.h"
+#include "render/Renderer.h"
+#include "scene/CameraManager.h"
+#include "scene/GroupManager.h"
+#include "scene/SceneFactory.h"
+#include "scene/SceneManager.h"
+#include "scene/SelectionManager.h"
+#include "tools/ToolManager.h"
+#include "ui/UIManager.h"
+
+#include <vector>
+
+/**
+ * @class Application
+ * @brief Point d'entrée principal de l'application Xenon
+ *
+ * @details Orchestre tous les systèmes (core, scene, tools, ui).
+ * Reçoit les événements OF et les dispatche via InputManager/EventSystem.
+ *
+ * Architecture : Application → {EventSystem, InputManager, SceneManager,
+ * SelectionManager, ToolManager, UIManager} → EventBus
+ *
+ * @note Hérite de ofBaseApp (callbacks OpenFrameworks)
+ */
+class Application : public ofBaseApp {
+public:
+  Application();
+
+  void setup() override;
+  void update() override;
+  void draw() override;
+  void exit() override;
+
+  /**
+   * @name OpenFrameworks Callbacks (Adaptateurs)
+   * @brief Convertit les événements OpenFrameworks → InputManager/EventSystem
+   * @note Ces méthodes sont intentionnellement simples (1-2 lignes)
+   * @{
+   */
+  void keyPressed(int key) override;
+  void keyReleased(int key) override;
+  void mouseMoved(int x, int y) override;
+  void mouseDragged(int x, int y, int button) override;
+  void mousePressed(int x, int y, int button) override;
+  void mouseReleased(int x, int y, int button) override;
+  void mouseScrolled(int x, int y, float scrollX, float scrollY) override;
+  void mouseEntered(int x, int y) override;
+  void mouseExited(int x, int y) override;
+  void windowResized(int w, int h) override;
+  void dragEvent(ofDragInfo dragInfo) override;
+  void gotMessage(ofMessage msg) override;
+  /** @} */
+
+private:
+  // Systèmes principaux
+  core::EventSystem eventSystem_;
+  core::InputManager inputManager_;
+  scene::SceneManager sceneManager_;
+  scene::SelectionManager selectionManager_;
+  scene::SceneFactory sceneFactory_;
+  scene::GroupManager groupManager_;
+  editor::History history_;
+  tools::ToolManager toolManager_;
+  ui::UIManager uiManager_;
+
+  // Caméras 3D (remplace ofEasyCam)
+  scene::CameraManager cameraManager_;
+  int activeViewportCameraIndex_ = 0; // Index de la caméra du viewport actif
+
+  // Rendu
+  render::Renderer renderer_;
+
+  // Connexions aux événements (doivent rester en vie)
+  std::vector<core::EventBus::Connection> eventConnections_;
+
+  // État pour le drag
+  bool isMouseDown_ = false;
+  glm::vec2 lastMousePos_;
+
+  // Couleur de fond
+  ofColor backgroundColor_ = ofColor(50);
+
+  // Configuration
+  void setupTools();
+  void setupEventHandlers();
+  void setupUI();
+
+  // Gestion des événements
+  void handlePointerInput(const core::PointerInput& input);
+  void handleInputAction(const core::InputAction& action);
+  void handlePrimarySelectAction(const core::InputAction& action, const glm::vec2& worldPos);
+  void handleDeleteAction();
+  void handleToolSelectionAction(const core::InputAction& action);
+
+  // Utilitaires
+  /**
+   * @brief Convertit une position écran en coordonnées monde (plan Z=0)
+   * @param screenPos Position écran en pixels (OF coords)
+   * @return Position monde projetée sur le plan Z=0
+   * @complexity O(1) - ray casting + intersection plan
+   */
+  glm::vec2 screenToWorld(const glm::vec2& screenPos);
+
+  /**
+   * @brief Lit l'état actuel des touches modificatrices
+   * @return Struct Modifiers avec flags Shift/Ctrl/Alt/Super
+   */
+  core::Modifiers readModifiers() const noexcept;
+
+  /**
+   * @brief Test si la souris est au-dessus d'un panneau UI
+   * @param mousePos Position souris en coordonnées écran
+   * @return true si la souris est sur un panneau ofxGui
+   */
+  bool isMouseOverUI(const glm::vec2& mousePos) const noexcept;
+
+  /**
+   * @brief Test si on manipule actuellement un gizmo de transformation
+   * @param worldPos Position monde de la souris
+   * @return true si un outil avec gizmo est actif et la sélection non vide
+   */
+  bool isUsingGizmo(const glm::vec2& worldPos) const noexcept;
+};

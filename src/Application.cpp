@@ -1,0 +1,571 @@
+#include "Application.h"
+
+#include "editor/commands/CreateObjectCommand.h"
+#include "editor/commands/DeleteObjectCommand.h"
+#include "editor/commands/GroupCommand.h"
+#include "editor/commands/UngroupCommand.h"
+#include "render/Material.h"
+#include "scene/GroupNode.h"
+#include "tools/RotateTool.h"
+#include "tools/ScaleTool.h"
+#include "tools/SelectTool.h"
+#include "tools/TranslateTool.h"
+#include "ui/PropertiesPanel.h"
+#include "ui/SceneGraphPanel.h"
+#include "ui/ToolsPanel.h"
+
+#include <cmath>
+
+Application::Application()
+    : eventSystem_()
+    , inputManager_(eventSystem_)
+    , sceneManager_()
+    , selectionManager_()
+    , sceneFactory_(sceneManager_, selectionManager_)
+    , groupManager_(sceneManager_, selectionManager_)
+    , toolManager_()
+    , cameraManager_()
+    , renderer_() {}
+
+void Application::setup() {
+  ofSetWindowTitle("Xenon - 3D Scene Editor");
+  ofSetFrameRate(60);
+  ofBackground(50);
+
+  // Activer la profondeur 3D
+  ofEnableDepthTest();
+  ofEnableAlphaBlending();
+
+  // Caméras déjà initialisées dans CameraManager::CameraManager()
+  // Activer les contrôles souris par défaut
+  cameraManager_.enableMouseInput();
+
+  // Initialiser le renderer avec les 4 caméras
+  std::array<scene::Camera*, 4> cameras = {cameraManager_.getCamera(0),
+                                           cameraManager_.getCamera(1),
+                                           cameraManager_.getCamera(2),
+                                           cameraManager_.getCamera(3)};
+  renderer_.setup(cameras, ofGetWidth(), ofGetHeight());
+
+  // 1. Configuration des outils
+  setupTools();
+
+  // 2. Configuration des événements
+  setupEventHandlers();
+
+  // 3. Configuration de l'UI
+  setupUI();
+
+  // 4. Création de la scène de démonstration
+  sceneFactory_.createDemoScene();
+}
+
+void Application::setupTools() {
+  // Enregistrer les outils avec accès à la caméra et à l'historique
+  auto selectTool = std::make_unique<tools::SelectTool>(selectionManager_, sceneManager_);
+  selectTool->setCamera(cameraManager_.getActiveCameraAsOF());
+  selectTool->setViewportManager(&renderer_.getViewportManager()); // Pour picking multi-view
+  selectTool->setHistory(&history_);
+  toolManager_.registerTool(std::move(selectTool));
+
+  auto translateTool = std::make_unique<tools::TranslateTool>(selectionManager_);
+  translateTool->setCamera(cameraManager_.getActiveCameraAsOF());
+  translateTool->setHistory(&history_);
+  toolManager_.registerTool(std::move(translateTool));
+
+  auto rotateTool = std::make_unique<tools::RotateTool>(selectionManager_);
+  rotateTool->setCamera(cameraManager_.getActiveCameraAsOF());
+  rotateTool->setHistory(&history_);
+  toolManager_.registerTool(std::move(rotateTool));
+
+  auto scaleTool = std::make_unique<tools::ScaleTool>(selectionManager_);
+  scaleTool->setCamera(cameraManager_.getActiveCameraAsOF());
+  scaleTool->setHistory(&history_);
+  toolManager_.registerTool(std::move(scaleTool));
+
+  // Activer l'outil de sélection par défaut
+  toolManager_.setActiveTool("Select");
+}
+
+void Application::setupEventHandlers() {
+  // Événements de pointeur (mouvement souris)
+  eventConnections_.push_back(eventSystem_.subscribe<core::PointerInput>(
+      [this](const core::PointerInput& input) { handlePointerInput(input); },
+      core::EventSystem::Phase::Early));
+
+  // Événements d'actions (clics, touches)
+  eventConnections_.push_back(eventSystem_.subscribe<core::InputAction>(
+      [this](const core::InputAction& action) { handleInputAction(action); },
+      core::EventSystem::Phase::Early));
+}
+
+void Application::setupUI() {
+  uiManager_.setup();
+
+  // Connecter les callbacks du ToolsPanel
+  auto* toolsPanel = dynamic_cast<ui::ToolsPanel*>(uiManager_.getPanel("Tools"));
+  if (toolsPanel) {
+    toolsPanel->setToolCallback([this](const std::string& toolName) {
+      // "Group" et "Ungroup" sont des actions, pas des outils
+      if (toolName == "Group") {
+        // Grouper via commande undo/redo
+        auto selected = selectionManager_.getSelectedObjects();
+        if (selected.size() >= 2) {
+          auto cmd = std::make_unique<editor::GroupCommand>(groupManager_, selectionManager_, selected);
+          history_.execute(std::move(cmd));
+        }
+      } else if (toolName == "Ungroup") {
+        // Dégrouper le groupe sélectionné (s'il y en a un)
+        auto selected = selectionManager_.getSelectedObjects();
+        if (selected.size() == 1) {
+          auto* groupNode = dynamic_cast<scene::GroupNode*>(selected[0]);
+          if (groupNode) {
+            auto cmd = std::make_unique<editor::UngroupCommand>(
+                groupManager_, sceneManager_, selectionManager_, groupNode);
+            history_.execute(std::move(cmd));
+          } else {
+            ofLogWarning("Application") << "L'objet sélectionné n'est pas un groupe";
+          }
+        } else {
+          ofLogWarning("Application") << "Sélectionnez un groupe pour dégrouper";
+        }
+      } else {
+        toolManager_.setActiveTool(toolName);
+      }
+    });
+
+    toolsPanel->setCreateObjectCallback([this](const std::string& objectType) {
+      glm::vec2 centerPos(ofGetWidth() / 2, ofGetHeight() / 2);
+      sceneFactory_.createObject(objectType, centerPos);
+    });
+
+    toolsPanel->setLayoutCallback([this](int layoutId) {
+      render::ViewportManager::Layout layout;
+      switch (layoutId) {
+      case 0:
+        layout = render::ViewportManager::Layout::Single;
+        break;
+      case 1:
+        layout = render::ViewportManager::Layout::Quad;
+        break;
+      case 2:
+        layout = render::ViewportManager::Layout::VerticalSplit;
+        break;
+      case 3:
+        layout = render::ViewportManager::Layout::HorizontalSplit;
+        break;
+      default:
+        layout = render::ViewportManager::Layout::Quad;
+        break;
+      }
+      renderer_.setLayout(layout);
+      ofLogNotice("Application") << "Layout changé: " << layoutId;
+    });
+
+    toolsPanel->setCameraControlCallback([this](const std::string& action, int value) {
+      // Utiliser la caméra du viewport actif (celui sous la souris récemment)
+      auto* targetCamera = cameraManager_.getCamera(activeViewportCameraIndex_);
+      if (!targetCamera)
+        return;
+
+      if (action == "projection") {
+        // Changer projection : 0=Perspective, 1=Orthographique
+        if (value == 0) {
+          targetCamera->setType(scene::CameraType::PERSPECTIVE);
+          ofLogNotice("Application") << "Caméra " << targetCamera->getName() << " : Perspective";
+        } else {
+          targetCamera->setType(scene::CameraType::ORTHOGRAPHIC);
+          ofLogNotice("Application") << "Caméra " << targetCamera->getName() << " : Orthographique";
+        }
+      } else if (action == "view") {
+        // Changer vue : 0=Top, 1=Bottom, 2=Front, 3=Back, 4=Left, 5=Right
+        auto* controller = cameraManager_.getController(activeViewportCameraIndex_);
+        scene::CameraController::ViewPreset preset;
+        switch (value) {
+        case 0:
+          preset = scene::CameraController::ViewPreset::Top;
+          break;
+        case 1:
+          preset = scene::CameraController::ViewPreset::Bottom;
+          break;
+        case 2:
+          preset = scene::CameraController::ViewPreset::Front;
+          break;
+        case 3:
+          preset = scene::CameraController::ViewPreset::Back;
+          break;
+        case 4:
+          preset = scene::CameraController::ViewPreset::Left;
+          break;
+        case 5:
+          preset = scene::CameraController::ViewPreset::Right;
+          break;
+        default:
+          preset = scene::CameraController::ViewPreset::Front;
+          break;
+        }
+        controller->setViewPreset(preset);
+        ofLogNotice("Application") << "Vue de " << targetCamera->getName() << " changée";
+      }
+    });
+  }
+
+  // Connecter le PropertiesPanel
+  auto* propertiesPanel = dynamic_cast<ui::PropertiesPanel*>(uiManager_.getPanel("Properties"));
+  if (propertiesPanel) {
+    propertiesPanel->setSelectionManager(&selectionManager_);
+    propertiesPanel->setToolManager(&toolManager_);
+    propertiesPanel->setHistory(&history_);
+    propertiesPanel->setBgColorCallback([this](const ofColor& color) { backgroundColor_ = color; });
+  }
+
+  // Configurer la caméra dans SceneManager et ToolManager
+  sceneManager_.setCamera(cameraManager_.getActiveCameraAsOF());
+  toolManager_.setCamera(cameraManager_.getActiveCameraAsOF());
+
+  // Connecter le SceneGraphPanel (désactivé pour l'instant - voir UIManager.cpp ligne 176)
+  // auto* sceneGraphPanel = dynamic_cast<ui::SceneGraphPanel*>(uiManager_.getPanel("Scene Graph"));
+  // if (sceneGraphPanel) {
+  //   sceneGraphPanel->setSceneManager(&sceneManager_);
+  //   sceneGraphPanel->setSelectionManager(&selectionManager_);
+  //   sceneGraphPanel->setSelectionCallback([this](scene::SceneObject* obj) {
+  //     if (obj) {
+  //       selectionManager_.select(obj);
+  //     }
+  //   });
+  // }
+}
+
+void Application::update() {
+  float dt = ofGetLastFrameTime();
+
+  // 1. Mise à jour des caméras
+  cameraManager_.update(dt);
+
+  // 2. Mise à jour de la scène
+  sceneManager_.update(dt);
+
+  // 3. Mise à jour de l'outil actif
+  toolManager_.update(dt);
+
+  // 4. Mise à jour de l'UI
+  uiManager_.update();
+
+  // 5. Traitement des événements d'entrée
+  inputManager_.flush(false, false);
+
+  // 6. Pompage des événements
+  eventSystem_.pumpEarly();
+  eventSystem_.pumpLate();
+}
+
+void Application::draw() {
+  renderer_.render(sceneManager_, selectionManager_, toolManager_, uiManager_, backgroundColor_);
+}
+
+void Application::exit() {
+  // Nettoyage
+}
+
+// === Événements OpenFrameworks ===
+
+void Application::keyPressed(int key) {
+  inputManager_.onKey(key, true);
+}
+
+void Application::keyReleased(int key) {
+  inputManager_.onKey(key, false);
+}
+
+void Application::mouseMoved(int x, int y) {
+  inputManager_.onPointerMove(glm::vec2(x, y));
+}
+
+void Application::mouseDragged(int x, int y, int button) {
+  // Lire modificateurs
+  auto mods = readModifiers();
+
+  // Détecter quel viewport est sous la souris
+  auto* viewport = renderer_.getViewportManager().getViewportAt(x, y);
+  if (viewport && viewport->camera) {
+    // Trouver l'index de cette caméra et utiliser son contrôleur
+    for (int i = 0; i < 4; ++i) {
+      if (cameraManager_.getCamera(i) == viewport->camera) {
+        cameraManager_.getController(i)->onMouseDragged(x, y, button, mods.ctrl, mods.shift);
+        break;
+      }
+    }
+  }
+
+  inputManager_.onPointerMove(glm::vec2(x, y));
+}
+
+void Application::mousePressed(int x, int y, int button) {
+  // Lire modificateurs
+  auto mods = readModifiers();
+
+  // Détecter quel viewport est sous la souris et marquer comme actif
+  auto* viewport = renderer_.getViewportManager().getViewportAt(x, y);
+  if (viewport && viewport->camera) {
+    // Trouver l'index de cette caméra et utiliser son contrôleur
+    for (int i = 0; i < 4; ++i) {
+      if (cameraManager_.getCamera(i) == viewport->camera) {
+        activeViewportCameraIndex_ = i; // Tracker la caméra active
+        cameraManager_.getController(i)->onMousePressed(x, y, button, mods.ctrl, mods.shift);
+        break;
+      }
+    }
+  }
+
+  // Transmettre au InputManager
+  inputManager_.onMouseButton(button, true);
+}
+
+void Application::mouseReleased(int x, int y, int button) {
+  inputManager_.onMouseButton(button, false);
+}
+
+void Application::mouseScrolled(int x, int y, float scrollX, float scrollY) {
+  // Détecter quel viewport est sous la souris
+  auto* viewport = renderer_.getViewportManager().getViewportAt(x, y);
+  if (viewport && viewport->camera) {
+    // Trouver l'index de cette caméra et utiliser son contrôleur
+    for (int i = 0; i < 4; ++i) {
+      if (cameraManager_.getCamera(i) == viewport->camera) {
+        cameraManager_.getController(i)->onMouseScrolled(scrollY);
+        break;
+      }
+    }
+  }
+
+  inputManager_.onScroll(scrollY);
+}
+
+void Application::mouseEntered(int x, int y) {
+  inputManager_.onPointerEnter(glm::vec2(x, y));
+}
+
+void Application::mouseExited(int x, int y) {
+  inputManager_.onPointerExit(glm::vec2(x, y));
+}
+
+void Application::windowResized(int w, int h) {
+  renderer_.resize(w, h);
+  eventSystem_.postLate(core::ViewportResized{glm::ivec2(w, h)});
+}
+
+void Application::dragEvent(ofDragInfo dragInfo) {
+  // Drag & drop de fichiers
+}
+
+void Application::gotMessage(ofMessage msg) {
+  // Messages système
+}
+
+// === Gestion des Événements ===
+
+void Application::handlePointerInput(const core::PointerInput& input) {
+  glm::vec2 worldPos = screenToWorld(input.pos);
+
+  // Désactiver la caméra si la souris est sur l'UI ou si on utilise un gizmo
+  if (isMouseOverUI(input.pos) || isUsingGizmo(worldPos)) {
+    cameraManager_.disableMouseInput();
+  } else {
+    cameraManager_.enableMouseInput();
+  }
+
+  // Si la souris est pressée et bouge, c'est un drag
+  if (isMouseDown_ && (input.delta.x != 0.0f || input.delta.y != 0.0f)) {
+    toolManager_.onMouseDrag(worldPos, input.delta, readModifiers());
+  } else {
+    toolManager_.onMouseMove(worldPos, readModifiers());
+  }
+
+  lastMousePos_ = worldPos;
+}
+
+void Application::handleInputAction(const core::InputAction& action) {
+  glm::vec2 worldPos = screenToWorld(inputManager_.getCurrentPosition());
+
+  switch (action.action) {
+  case core::Action::PrimaryAction:
+    handlePrimarySelectAction(action, worldPos);
+    break;
+
+  case core::Action::Delete:
+    handleDeleteAction();
+    break;
+
+  case core::Action::Undo:
+    if (history_.canUndo()) {
+      history_.undo();
+      // IMPORTANT : Mettre à jour le PropertiesPanel après undo pour synchroniser les sliders
+      auto* propertiesPanel = dynamic_cast<ui::PropertiesPanel*>(uiManager_.getPanel("Properties"));
+      if (propertiesPanel) {
+        propertiesPanel->updateProperties();
+      }
+    }
+    break;
+
+  case core::Action::Redo:
+    if (history_.canRedo()) {
+      history_.redo();
+      // IMPORTANT : Mettre à jour le PropertiesPanel après redo pour synchroniser les sliders
+      auto* propertiesPanel = dynamic_cast<ui::PropertiesPanel*>(uiManager_.getPanel("Properties"));
+      if (propertiesPanel) {
+        propertiesPanel->updateProperties();
+      }
+    }
+    break;
+
+  case core::Action::GroupSelectedObjects: {
+    // Grouper via commande undo/redo
+    auto selected = selectionManager_.getSelectedObjects();
+    if (selected.size() >= 2) {
+      auto cmd = std::make_unique<editor::GroupCommand>(groupManager_, selectionManager_, selected);
+      history_.execute(std::move(cmd));
+    }
+  } break;
+
+  case core::Action::ActivateSelectTool:
+  case core::Action::ActivateTranslateTool:
+  case core::Action::ActivateRotateTool:
+  case core::Action::ActivateScaleTool:
+    handleToolSelectionAction(action);
+    break;
+
+  default:
+    break;
+  }
+}
+
+void Application::handlePrimarySelectAction(const core::InputAction& action, const glm::vec2& worldPos) {
+  if (action.state == core::ButtonState::Down) {
+    isMouseDown_ = true;
+    lastMousePos_ = worldPos;
+
+    // Utiliser le picking 3D pour SelectTool
+    glm::vec2 screenPos = inputManager_.getCurrentPosition();
+    if (toolManager_.getActiveToolName() == "Select") {
+      auto* selectTool = dynamic_cast<tools::SelectTool*>(toolManager_.getActiveTool());
+      if (selectTool) {
+        selectTool->onMouseDown3D(screenPos, action.mods);
+      } else {
+        toolManager_.onMouseDown(screenPos, worldPos, action.mods);
+      }
+    } else {
+      toolManager_.onMouseDown(screenPos, worldPos, action.mods);
+    }
+  } else if (action.state == core::ButtonState::Up) {
+    isMouseDown_ = false;
+    toolManager_.onMouseUp(worldPos, action.mods);
+  }
+}
+
+void Application::handleDeleteAction() {
+  // Supprimer les objets sélectionnés via commande undo/redo
+  std::vector<scene::SceneObject*> toDelete;
+  for (auto* obj : selectionManager_.getSelection()) {
+    toDelete.push_back(obj);
+  }
+
+  if (!toDelete.empty()) {
+    auto cmd = std::make_unique<editor::DeleteObjectCommand>(sceneManager_, selectionManager_, toDelete);
+    history_.execute(std::move(cmd));
+  }
+}
+
+void Application::handleToolSelectionAction(const core::InputAction& action) {
+  if (action.state != core::ButtonState::Down)
+    return;
+
+  switch (action.action) {
+  case core::Action::ActivateSelectTool:
+    toolManager_.setActiveTool("Select");
+    break;
+  case core::Action::ActivateTranslateTool:
+    toolManager_.setActiveTool("Translate");
+    break;
+  case core::Action::ActivateRotateTool:
+    toolManager_.setActiveTool("Rotate");
+    break;
+  case core::Action::ActivateScaleTool:
+    toolManager_.setActiveTool("Scale");
+    break;
+  default:
+    break;
+  }
+}
+
+// === Utilitaires ===
+
+glm::vec2 Application::screenToWorld(const glm::vec2& screenPos) {
+  // Ray casting 3D : on projette un rayon depuis la caméra à travers le pixel de la souris
+  // et on trouve l'intersection avec le plan Z=0 (où vivent les objets 2D)
+
+  auto* camera = cameraManager_.getActiveCameraAsOF();
+
+  // 1. Obtenir le rayon depuis la caméra
+  glm::vec3 nearPoint = camera->screenToWorld(glm::vec3(screenPos.x, screenPos.y, 0));
+  glm::vec3 farPoint = camera->screenToWorld(glm::vec3(screenPos.x, screenPos.y, 1));
+
+  glm::vec3 rayDir = glm::normalize(farPoint - nearPoint);
+  glm::vec3 rayOrigin = nearPoint;
+
+  // 2. Intersection avec le plan Z=0
+  // Équation du plan : Z = 0
+  // Équation du rayon : P = rayOrigin + t * rayDir
+  // On résout : rayOrigin.z + t * rayDir.z = 0
+
+  if (std::abs(rayDir.z) < 0.0001f) {
+    // Rayon parallèle au plan, pas d'intersection (ne devrait pas arriver en pratique)
+    return glm::vec2(rayOrigin.x, rayOrigin.y);
+  }
+
+  float t = -rayOrigin.z / rayDir.z;
+  glm::vec3 intersection = rayOrigin + t * rayDir;
+
+  return glm::vec2(intersection.x, intersection.y);
+}
+
+bool Application::isMouseOverUI(const glm::vec2& mousePos) const noexcept {
+  // Vérifier si la souris est sur les panneaux UI
+  // Les panneaux sont généralement en haut à gauche et droite
+
+  // Panneau Tools (en haut à gauche)
+  if (mousePos.x >= 10 && mousePos.x <= 210 && mousePos.y >= 10 && mousePos.y <= 310) {
+    return true;
+  }
+
+  // Panneau Properties (en haut à droite)
+  if (mousePos.x >= 774 && mousePos.x <= 1014 && mousePos.y >= 10 && mousePos.y <= 410) {
+    return true;
+  }
+
+  // Zone d'info en bas (éviter les clics sur le texte)
+  if (mousePos.y >= ofGetHeight() - 40) {
+    return true;
+  }
+
+  return false;
+}
+
+bool Application::isUsingGizmo(const glm::vec2& worldPos) const noexcept {
+  // Vérifier si on est en train d'utiliser un outil avec gizmo
+  std::string activeTool = toolManager_.getActiveToolName();
+  return (activeTool == "Translate" || activeTool == "Rotate" || activeTool == "Scale")
+         && selectionManager_.hasSelection();
+}
+
+core::Modifiers Application::readModifiers() const noexcept {
+  core::Modifiers mods;
+  mods.shift = ofGetKeyPressed(OF_KEY_SHIFT);
+  mods.ctrl = ofGetKeyPressed(OF_KEY_CONTROL);
+  mods.alt = ofGetKeyPressed(OF_KEY_ALT);
+#if defined(TARGET_OSX)
+  mods.super = ofGetKeyPressed(OF_KEY_COMMAND);
+#else
+  mods.super = ofGetKeyPressed(OF_KEY_SUPER);
+#endif
+  return mods;
+}

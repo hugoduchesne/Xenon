@@ -1,0 +1,57 @@
+# .clang-format — Infographie
+BasedOnStyle: LLVM
+Language: Cpp
+
+# Largeur / indentation
+ColumnLimit: 110
+IndentWidth: 2
+TabWidth: 2
+UseTab: Never
+
+# Accolades & blocs (style lisible)
+BreakBeforeBraces: Attach         # { sur la ligne suivante (plus lisible)
+AllowShortFunctionsOnASingleLine: Empty
+AllowShortIfStatementsOnASingleLine: false
+AllowShortLoopsOnASingleLine: false
+
+# Paramètres & appels multilignes (pas de "bin packing")
+BinPackArguments: false
+BinPackParameters: false
+AlignAfterOpenBracket: Align
+AlignOperands: true
+
+# Constr. / init lists
+ConstructorInitializerAllOnOneLineOrOnePerLine: true
+BreakConstructorInitializers: BeforeComma
+Cpp11BracedListStyle: true
+
+# Noms d'accès classe alignés
+AccessModifierOffset: -2          # public:/private: alignés sur la marge
+
+# Espaces & opérateurs
+PointerAlignment: Left
+ReferenceAlignment: Left
+SpaceBeforeParens: ControlStatements
+SpaceAfterCStyleCast: true
+SpacesInAngles: false
+SpacesInContainerLiterals: false
+BreakBeforeBinaryOperators: NonAssignment  # a = b + c sur la ligne de fin
+
+# Namespaces & includes
+NamespaceIndentation: None
+FixNamespaceComments: true
+SortIncludes: CaseSensitive
+IncludeBlocks: Regroup
+
+# Préprocesseur
+IndentPPDirectives: AfterHash
+KeepEmptyLinesAtTheStartOfBlocks: false
+
+# Commentaires
+ReflowComments: true
+AlignTrailingComments: true
+
+SeparateDefinitionBlocks: Always
+
+BraceWrapping:
+  BeforeElse: false

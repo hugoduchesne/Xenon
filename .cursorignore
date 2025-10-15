@@ -1,0 +1,11 @@
+# Add directories or file patterns to ignore during indexing (e.g. foo/ or *.csv)
+openFrameworks/**        # si tu as ouvert la racine OF
+**/libs/**                  # binaires/librairies
+**/addons/**                # sauf si tu as un addon perso à modifier
+**/examples/**              # exemples OF
+**/bin/**                   # sorties
+**/obj/** **/build/** **/export/**
+**/.git/** **/.vscode/** **/.idea/**
+**/CMakeFiles/** **/cmake-build-*/**
+**/*.o **/*.obj **/*.a **/*.lib **/*.dll **/*.pdb
+**/*.png **/*.jpg **/*.psd **/*.gif **/*.ttf **/*.otf

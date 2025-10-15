@@ -1,0 +1,326 @@
+#include "Gizmo.h"
+
+#include "of3dGraphics.h"
+#include "of3dUtils.h"
+#include "ofCamera.h"
+#include "ofGraphics.h"
+
+#include <limits>
+
+namespace tools {
+
+// Fonction utilitaire : distance d'un point à un segment
+static float distanceToSegment(const glm::vec2& point, const glm::vec2& segStart, const glm::vec2& segEnd) {
+  glm::vec2 segVec = segEnd - segStart;
+  glm::vec2 pointVec = point - segStart;
+
+  float segLengthSq = glm::dot(segVec, segVec);
+  if (segLengthSq < 0.0001f)
+    return glm::length(pointVec); // Segment dégénéré
+
+  float t = glm::clamp(glm::dot(pointVec, segVec) / segLengthSq, 0.0f, 1.0f);
+  glm::vec2 projection = segStart + t * segVec;
+
+  return glm::length(point - projection);
+}
+
+Gizmo::Gizmo() {}
+
+void Gizmo::drawTranslate(const glm::vec3& position, float size) {
+  ofPushStyle();
+
+  // Dessiner en 3D (comme ScaleTool - le bon exemple)
+
+  // Axe X (rouge) - flèche vers +X
+  drawArrow(position, position + glm::vec3(size, 0, 0), colorX(), kGizmoLineWidth);
+
+  // Axe Y (vert) - flèche vers +Y
+  drawArrow(position, position + glm::vec3(0, size, 0), colorY(), kGizmoLineWidth);
+
+  // Axe Z (bleu) - flèche vers +Z
+  drawArrow(position, position + glm::vec3(0, 0, size), colorZ(), kGizmoLineWidth);
+
+  // Centre (petit cercle blanc)
+  ofSetColor(ofColor::white);
+  ofFill();
+  ofDrawCircle(position.x, position.y, position.z, kGizmoCenterSize);
+
+  ofPopStyle();
+}
+
+void Gizmo::drawRotate(const glm::vec3& position, float radius) {
+  ofPushStyle();
+  ofNoFill();
+  ofSetLineWidth(kGizmoLineWidth);
+
+  // Cercle X (rotation autour de X) - rouge
+  drawCircle(position, glm::vec3(1, 0, 0), radius, colorX());
+
+  // Cercle Y (rotation autour de Y) - vert
+  drawCircle(position, glm::vec3(0, 1, 0), radius, colorY());
+
+  // Cercle Z (rotation autour de Z) - bleu
+  drawCircle(position, glm::vec3(0, 0, 1), radius, colorZ());
+
+  // Centre
+  ofFill();
+  ofSetColor(ofColor::white);
+  ofDrawCircle(position.x, position.y, position.z, kGizmoCenterSize);
+
+  ofPopStyle();
+}
+
+void Gizmo::drawScale(const glm::vec3& position, float size) {
+  ofPushStyle();
+
+  // Axe X (rouge) avec cube au bout
+  ofSetColor(colorX());
+  ofSetLineWidth(kGizmoLineWidth);
+  ofDrawLine(position.x, position.y, position.z, position.x + size, position.y, position.z);
+  drawCube(position + glm::vec3(size, 0, 0), kGizmoCubeSize, colorX());
+
+  // Axe Y (vert) avec cube au bout
+  ofSetColor(colorY());
+  ofDrawLine(position.x, position.y, position.z, position.x, position.y + size, position.z);
+  drawCube(position + glm::vec3(0, size, 0), kGizmoCubeSize, colorY());
+
+  // Axe Z (bleu) avec cube au bout
+  ofSetColor(colorZ());
+  ofDrawLine(position.x, position.y, position.z, position.x, position.y, position.z + size);
+  drawCube(position + glm::vec3(0, 0, size), kGizmoCubeSize, colorZ());
+
+  // Centre
+  ofSetColor(ofColor::white);
+  ofFill();
+  ofDrawCircle(position.x, position.y, position.z, kGizmoCenterSize);
+
+  ofPopStyle();
+}
+
+GizmoType Gizmo::hitTest(GizmoMode mode,
+                         const glm::vec2& screenPos,
+                         const glm::vec3& gizmoPos,
+                         float size,
+                         const ofCamera* camera) const {
+  // Projeter gizmoPos 3D en 2D écran
+  glm::vec2 center2D;
+  if (camera) {
+    // Utiliser la caméra pour projeter 3D→2D écran
+    glm::vec3 screenPos3D = camera->worldToScreen(gizmoPos);
+    center2D = glm::vec2(screenPos3D.x, screenPos3D.y);
+  } else {
+    // Fallback : projection simple (ignorer Z)
+    center2D = glm::vec2(gizmoPos.x, gizmoPos.y);
+  }
+
+  float threshold = kGizmoHitThreshold; // Tolérance de sélection
+
+  // Helper pour projeter 3D→2D
+  auto projectTo2D = [&](const glm::vec3& pos3D) -> glm::vec2 {
+    if (camera) {
+      glm::vec3 screen3D = camera->worldToScreen(pos3D);
+      return glm::vec2(screen3D.x, screen3D.y);
+    }
+    return glm::vec2(pos3D.x, pos3D.y);
+  };
+
+  switch (mode) {
+  case GizmoMode::Translate: {
+    // Axe X (horizontal vers la droite)
+    glm::vec2 axisXEnd = projectTo2D(gizmoPos + glm::vec3(size, 0, 0));
+    if (distanceToSegment(screenPos, center2D, axisXEnd) < threshold) {
+      return GizmoType::TranslateX;
+    }
+
+    // Axe Y (vertical vers le haut)
+    glm::vec2 axisYEnd = projectTo2D(gizmoPos + glm::vec3(0, size, 0));
+    if (distanceToSegment(screenPos, center2D, axisYEnd) < threshold) {
+      return GizmoType::TranslateY;
+    }
+
+    // Axe Z (diagonal vers le haut-gauche en 2D, mais vraiment en profondeur)
+    glm::vec2 axisZEnd = projectTo2D(gizmoPos + glm::vec3(0, 0, size));
+    if (distanceToSegment(screenPos, center2D, axisZEnd) < threshold) {
+      return GizmoType::TranslateZ;
+    }
+    break;
+  }
+
+  case GizmoMode::Rotate: {
+    // Pour la rotation, on teste la proximité au contour des 3 cercles
+    // On échantillonne plusieurs points sur chaque cercle et on trouve le plus proche
+
+    float minDistance = std::numeric_limits<float>::max();
+    GizmoType closestAxis = GizmoType::None;
+
+    // Tester les 3 cercles avec plusieurs échantillons
+    const int numSamples = 16;
+    const float angleStep = 2.0f * 3.14159f / numSamples;
+
+    // Cercle X (rotation autour de X) - plan YZ
+    for (int i = 0; i < numSamples; ++i) {
+      float angle = i * angleStep;
+      glm::vec3 pointOnCircle = gizmoPos + glm::vec3(0, size * cos(angle), size * sin(angle));
+      glm::vec2 projected = projectTo2D(pointOnCircle);
+      float dist = glm::length(screenPos - projected);
+      if (dist < minDistance) {
+        minDistance = dist;
+        closestAxis = GizmoType::RotateX;
+      }
+    }
+
+    // Cercle Y (rotation autour de Y) - plan XZ
+    for (int i = 0; i < numSamples; ++i) {
+      float angle = i * angleStep;
+      glm::vec3 pointOnCircle = gizmoPos + glm::vec3(size * cos(angle), 0, size * sin(angle));
+      glm::vec2 projected = projectTo2D(pointOnCircle);
+      float dist = glm::length(screenPos - projected);
+      if (dist < minDistance) {
+        minDistance = dist;
+        closestAxis = GizmoType::RotateY;
+      }
+    }
+
+    // Cercle Z (rotation autour de Z) - plan XY
+    for (int i = 0; i < numSamples; ++i) {
+      float angle = i * angleStep;
+      glm::vec3 pointOnCircle = gizmoPos + glm::vec3(size * cos(angle), size * sin(angle), 0);
+      glm::vec2 projected = projectTo2D(pointOnCircle);
+      float dist = glm::length(screenPos - projected);
+      if (dist < minDistance) {
+        minDistance = dist;
+        closestAxis = GizmoType::RotateZ;
+      }
+    }
+
+    // Si on est suffisamment proche du cercle le plus proche, on le retourne
+    if (minDistance < threshold) {
+      return closestAxis;
+    }
+
+    break;
+  }
+
+  case GizmoMode::Scale: {
+    // Pour le scale, on teste la proximité aux cubes aux extrémités
+    // Cube X
+    glm::vec2 cubeXPos = projectTo2D(gizmoPos + glm::vec3(size, 0, 0));
+    if (glm::length(screenPos - cubeXPos) < threshold) {
+      return GizmoType::ScaleX;
+    }
+
+    // Cube Y
+    glm::vec2 cubeYPos = projectTo2D(gizmoPos + glm::vec3(0, size, 0));
+    if (glm::length(screenPos - cubeYPos) < threshold) {
+      return GizmoType::ScaleY;
+    }
+
+    // Cube Z
+    glm::vec2 cubeZPos = projectTo2D(gizmoPos + glm::vec3(0, 0, size));
+    if (glm::length(screenPos - cubeZPos) < threshold) {
+      return GizmoType::ScaleZ;
+    }
+    break;
+  }
+  }
+
+  return GizmoType::None;
+}
+
+void Gizmo::drawArrow(const glm::vec3& start, const glm::vec3& end, const ofColor& color, float thickness) {
+  ofPushStyle();
+  ofSetColor(color);
+  ofSetLineWidth(thickness);
+
+  // Ligne principale
+  ofDrawLine(start.x, start.y, start.z, end.x, end.y, end.z);
+
+  // Pointe de la flèche (triangle 3D)
+  glm::vec3 direction = glm::normalize(end - start);
+  glm::vec3 arrowTip = end;
+  float arrowSize = kGizmoArrowSize;
+
+  ofFill();
+
+  // Calculer un vecteur perpendiculaire à la direction de la flèche
+  glm::vec3 up = std::abs(direction.y) < 0.9f ? glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0);
+  glm::vec3 right = glm::normalize(glm::cross(direction, up));
+
+  // Calculer les 3 points du triangle en 3D
+  glm::vec3 p1 = arrowTip - direction * arrowSize + right * (arrowSize * 0.3f);
+  glm::vec3 p2 = arrowTip - direction * arrowSize - right * (arrowSize * 0.3f);
+
+  // Dessiner le triangle 3D (9 paramètres : x1,y1,z1, x2,y2,z2, x3,y3,z3)
+  ofDrawTriangle(arrowTip.x, arrowTip.y, arrowTip.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
+
+  ofPopStyle();
+}
+
+void Gizmo::drawArrow2D(const glm::vec2& start, const glm::vec2& end, const ofColor& color, float thickness) {
+  ofPushStyle();
+  ofSetColor(color);
+  ofSetLineWidth(thickness);
+
+  // Ligne principale (2D)
+  ofDrawLine(start.x, start.y, end.x, end.y);
+
+  // Pointe de la flèche (triangle)
+  glm::vec2 direction = glm::normalize(end - start);
+  glm::vec2 arrowTip = end;
+  float arrowSize = kGizmoArrowSize2D; // Augmenté pour être plus visible
+
+  ofFill();
+  glm::vec2 perp(-direction.y, direction.x); // Vecteur perpendiculaire 2D
+
+  // Calculer les 3 points du triangle en 2D
+  // Réduire le recul de la base (0.7 au lieu de 1.0) pour que la flèche dépasse plus
+  glm::vec2 p1 = arrowTip - direction * (arrowSize * 0.7f) + perp * (arrowSize * 0.4f);
+  glm::vec2 p2 = arrowTip - direction * (arrowSize * 0.7f) - perp * (arrowSize * 0.4f);
+
+  // Dessiner le triangle
+  ofDrawTriangle(arrowTip.x, arrowTip.y, p1.x, p1.y, p2.x, p2.y);
+
+  ofPopStyle();
+}
+
+void Gizmo::drawCircle(const glm::vec3& center, const glm::vec3& normal, float radius, const ofColor& color) {
+  ofPushStyle();
+  ofSetColor(color);
+  ofNoFill();
+  ofSetLineWidth(kGizmoLineWidth);
+
+  ofPushMatrix();
+  ofTranslate(center.x, center.y, center.z);
+
+  // Dessiner un cercle (simplifié en 2D pour l'instant)
+  // Pour une vraie 3D, il faudrait orienter le cercle selon la normale
+  if (normal.x > 0.5f) {
+    // Cercle dans le plan YZ (rotation autour de X)
+    ofRotateXDeg(90);
+  } else if (normal.y > 0.5f) {
+    // Cercle dans le plan XZ (rotation autour de Y)
+    ofRotateYDeg(90);
+  }
+  // Sinon, cercle dans le plan XY (rotation autour de Z)
+
+  ofDrawCircle(0, 0, radius);
+
+  ofPopMatrix();
+  ofPopStyle();
+}
+
+void Gizmo::drawCube(const glm::vec3& position, float size, const ofColor& color) {
+  ofPushStyle();
+  ofSetColor(color);
+  ofFill();
+
+  // Dessiner un cube 3D
+  ofPushMatrix();
+  ofTranslate(position.x, position.y, position.z);
+  ofDrawBox(size);
+  ofPopMatrix();
+
+  ofPopStyle();
+}
+
+} // namespace tools
