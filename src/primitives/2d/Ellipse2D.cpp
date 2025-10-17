@@ -1,6 +1,7 @@
 #include "Ellipse2D.h"
 
 #include "ofGraphics.h"
+#include "ofMesh.h"
 
 #include <cmath>
 
@@ -29,16 +30,63 @@ void Ellipse2D::draw() const {
 
 // Helper : dessiner l'ellipse fill + stroke
 void Ellipse2D::drawEllipse() const {
-  if (filled_) {
-    ofSetColor(fillColor_);
-    ofFill();
+  // Mode texture : dessiner avec UV mapping circulaire
+  if (hasTexture() && texture_ && texture_->isAllocated()) {
+    ofSetColor(255, 255, 255, 255); // Blanc pour ne pas teinter
+
+    // Créer mesh pour ellipse texturée
+    ofMesh mesh;
+    mesh.setMode(OF_PRIMITIVE_TRIANGLE_FAN);
+
+    const int segments = 64; // Résolution plus haute pour texture
+
+    // Centre de l'ellipse
+    mesh.addVertex(ofVec3f(0, 0, 0));
+    mesh.addTexCoord(ofVec2f(0.5f, 0.5f));
+    mesh.addColor(ofColor(255));
+
+    for (int i = 0; i <= segments; i++) {
+      float angle = (i / static_cast<float>(segments)) * TWO_PI;
+
+      // Position du vertex (forme de l'ellipse)
+      float x = cos(angle) * radiusX_;
+      float y = sin(angle) * radiusY_;
+
+      // UV mapping circulaire (0 à 1)
+      float u = (cos(angle) + 1.0f) / 2.0f;
+      float v = (sin(angle) + 1.0f) / 2.0f;
+
+      mesh.addVertex(ofVec3f(x, y, 0));
+      mesh.addTexCoord(ofVec2f(u, v));
+      mesh.addColor(ofColor(255));
+    }
+
+    // Dessiner avec texture
+    texture_->bind();
+    mesh.draw();
+    texture_->unbind();
+
+    // Dessiner le stroke par-dessus
+    if (strokeWidth_ > 0) {
+      ofSetColor(strokeColor_);
+      ofSetLineWidth(strokeWidth_);
+      ofNoFill();
+      ofDrawEllipse(0, 0, radiusX_ * 2, radiusY_ * 2);
+    }
+  }
+  // Mode couleur (classique)
+  else {
+    if (filled_) {
+      ofSetColor(fillColor_);
+      ofFill();
+      ofDrawEllipse(0, 0, radiusX_ * 2, radiusY_ * 2);
+    }
+
+    ofSetColor(strokeColor_);
+    ofSetLineWidth(strokeWidth_);
+    ofNoFill();
     ofDrawEllipse(0, 0, radiusX_ * 2, radiusY_ * 2);
   }
-
-  ofSetColor(strokeColor_);
-  ofSetLineWidth(strokeWidth_);
-  ofNoFill();
-  ofDrawEllipse(0, 0, radiusX_ * 2, radiusY_ * 2);
 }
 
 scene::Bounds2D Ellipse2D::boundsLocal2D() const {

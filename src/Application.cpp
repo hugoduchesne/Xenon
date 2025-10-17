@@ -4,8 +4,11 @@
 #include "editor/commands/DeleteObjectCommand.h"
 #include "editor/commands/GroupCommand.h"
 #include "editor/commands/UngroupCommand.h"
+#include "primitives/3d/ImportedMesh3D.h"
 #include "render/Material.h"
 #include "scene/GroupNode.h"
+#include "scene/Object2D.h"
+#include "scene/Object3D.h"
 #include "tools/RotateTool.h"
 #include "tools/ScaleTool.h"
 #include "tools/SelectTool.h"
@@ -14,6 +17,7 @@
 #include "ui/SceneGraphPanel.h"
 #include "ui/ToolsPanel.h"
 
+#include <algorithm>
 #include <cmath>
 
 Application::Application()
@@ -102,6 +106,60 @@ void Application::setupEventHandlers() {
 void Application::setupUI() {
   uiManager_.setup();
 
+  // Créer et initialiser l'AssetPanel avec le ResourceCache
+  assetPanel_ = std::make_shared<ui::AssetPanel>(480, 10, 250, 400);
+  assetPanel_->setupWithCache(resourceCache_);
+  assetPanel_->setup();
+
+  // Callback : appliquer texture sur objets sélectionnés
+  assetPanel_->setTextureSelectCallback([this](std::shared_ptr<render::Texture> tex) {
+    auto selected = selectionManager_.getSelectedObjects();
+    if (selected.empty()) {
+      ofLogWarning("Application") << "Aucun objet sélectionné pour appliquer la texture";
+      return;
+    }
+
+    for (auto* obj : selected) {
+      // Tenter de caster vers Object2D (seul supporté pour l'instant)
+      if (auto* obj2d = dynamic_cast<scene::Object2D*>(obj)) {
+        obj2d->setTexture(tex);
+        ofLogNotice("Application") << "✅ Texture '" << tex->getName() << "' appliquée à: " << obj->getName();
+      } else {
+        ofLogWarning("Application") << "⚠️  " << obj->getName() << " n'est pas un Object2D (texture ignorée)";
+      }
+    }
+  });
+
+  // Callback : créer un ImportedMesh3D depuis un modèle importé
+  assetPanel_->setModelSelectCallback(
+      [this](std::shared_ptr<std::vector<render::MeshData>> meshes, const std::string& path) {
+        // Extraire nom du fichier
+        size_t lastSlash = path.find_last_of("/\\");
+        std::string fileName = (lastSlash != std::string::npos) ? path.substr(lastSlash + 1) : path;
+
+        // Créer l'objet ImportedMesh3D
+        auto importedMesh = std::make_unique<scene::ImportedMesh3D>(fileName);
+        importedMesh->loadFromMeshData(*meshes);
+
+        // Définir une couleur visible (gris clair) et position
+        importedMesh->setColor(ofColor(200, 200, 200, 255));
+        importedMesh->setPosition(glm::vec3(0.0f, 0.0f, 0.0f));
+        // Scale reste à 1.0 (la normalisation est faite dans les vertices)
+
+        auto bounds = importedMesh->boundsLocal();
+        glm::vec3 size = bounds.max - bounds.min;
+        ofLogNotice("Application") << "✅ ImportedMesh3D créé: " << fileName << " (" << meshes->size()
+                                   << " mesh(es), dimensions: " << size.x << "x" << size.y << "x" << size.z
+                                   << ")";
+
+        // Ajouter à la scène via commande undo/redo
+        auto cmd = std::make_unique<editor::CreateObjectCommand>(sceneManager_, std::move(importedMesh));
+        history_.execute(std::move(cmd));
+      });
+
+  // Ajouter l'AssetPanel au UIManager
+  uiManager_.addPanel(assetPanel_);
+
   // Connecter les callbacks du ToolsPanel
   auto* toolsPanel = dynamic_cast<ui::ToolsPanel*>(uiManager_.getPanel("Tools"));
   if (toolsPanel) {
@@ -162,6 +220,11 @@ void Application::setupUI() {
       ofLogNotice("Application") << "Layout changé: " << layoutId;
     });
 
+    toolsPanel->setLightingCallback([this](bool enabled) {
+      renderer_.setLightingEnabled(enabled);
+      ofLogNotice("Application") << "Lighting " << (enabled ? "enabled" : "disabled");
+    });
+
     toolsPanel->setCameraControlCallback([this](const std::string& action, int value) {
       // Utiliser la caméra du viewport actif (celui sous la souris récemment)
       auto* targetCamera = cameraManager_.getCamera(activeViewportCameraIndex_);
@@ -216,6 +279,7 @@ void Application::setupUI() {
     propertiesPanel->setSelectionManager(&selectionManager_);
     propertiesPanel->setToolManager(&toolManager_);
     propertiesPanel->setHistory(&history_);
+    propertiesPanel->setVariantManager(&variantManager_);
     propertiesPanel->setBgColorCallback([this](const ofColor& color) { backgroundColor_ = color; });
   }
 
@@ -298,6 +362,14 @@ void Application::mouseDragged(int x, int y, int button) {
   }
 
   inputManager_.onPointerMove(glm::vec2(x, y));
+
+  // ✅ AJOUT : Transmettre le drag aux outils (Move, Rotate, Scale)
+  if (isMouseDown_) {
+    glm::vec2 worldPos = screenToWorld(glm::vec2(x, y));
+    glm::vec2 delta = worldPos - lastMousePos_;
+    toolManager_.onMouseDrag(worldPos, delta, mods);
+    lastMousePos_ = worldPos;
+  }
 }
 
 void Application::mousePressed(int x, int y, int button) {
@@ -312,6 +384,11 @@ void Application::mousePressed(int x, int y, int button) {
       if (cameraManager_.getCamera(i) == viewport->camera) {
         activeViewportCameraIndex_ = i; // Tracker la caméra active
         cameraManager_.getController(i)->onMousePressed(x, y, button, mods.ctrl, mods.shift);
+
+        // ✅ IMPORTANT : Mettre à jour la caméra de tous les outils pour le gizmo
+        ofLogNotice("Application") << "Mise à jour caméra des outils - viewport " << i;
+        toolManager_.setCamera(viewport->camera);
+
         break;
       }
     }
@@ -319,6 +396,12 @@ void Application::mousePressed(int x, int y, int button) {
 
   // Transmettre au InputManager
   inputManager_.onMouseButton(button, true);
+
+  // ✅ AJOUT : Appeler directement onMouseDown pour les outils (pour gizmo)
+  // Cela contourne le système d'événements qui peut être trop lent
+  glm::vec2 screenPos(x, y);
+  glm::vec2 worldPos = screenToWorld(screenPos);
+  toolManager_.onMouseDown(screenPos, worldPos, mods);
 }
 
 void Application::mouseReleased(int x, int y, int button) {
@@ -427,6 +510,11 @@ void Application::handleInputAction(const core::InputAction& action) {
     }
   } break;
 
+  case core::Action::Focus:
+    // Focus la caméra sur la sélection (touche 'f')
+    focusOnSelection();
+    break;
+
   case core::Action::ActivateSelectTool:
   case core::Action::ActivateTranslateTool:
   case core::Action::ActivateRotateTool:
@@ -472,6 +560,46 @@ void Application::handleDeleteAction() {
   if (!toDelete.empty()) {
     auto cmd = std::make_unique<editor::DeleteObjectCommand>(sceneManager_, selectionManager_, toDelete);
     history_.execute(std::move(cmd));
+  }
+}
+
+void Application::focusOnSelection() {
+  auto selected = selectionManager_.getSelection();
+  if (selected.empty()) {
+    ofLogNotice("Application::focusOnSelection") << "Aucun objet sélectionné, focus annulé";
+    return;
+  }
+
+  // Calculer bounding box englobante de tous les objets sélectionnés
+  scene::Bounds3D bounds;
+  for (auto* obj : selected) {
+    // Cast vers Object3D car boundsWorld() est défini là
+    auto* obj3D = dynamic_cast<scene::Object3D*>(obj);
+    if (obj3D) {
+      bounds.expandToInclude(obj3D->boundsWorld());
+    }
+  }
+
+  // Vérifier que la bounding box est valide
+  if (!bounds.isValid()) {
+    ofLogWarning("Application::focusOnSelection") << "Bounds invalides, focus annulé";
+    return;
+  }
+
+  // Focus la caméra du viewport actif (pas forcément la "caméra active" du CameraManager)
+  scene::Camera* activeCamera = cameraManager_.getCamera(activeViewportCameraIndex_);
+  scene::CameraController* activeController = cameraManager_.getController(activeViewportCameraIndex_);
+
+  if (activeCamera && activeController) {
+    activeCamera->focusOnBounds(bounds, 1.2f); // 20% padding
+
+    // IMPORTANT : Synchroniser le contrôleur avec la nouvelle position de la caméra
+    activeController->syncFromCamera();
+
+    ofLogNotice("Application::focusOnSelection")
+        << "Focus sur " << selected.size() << " objet(s) (caméra " << activeViewportCameraIndex_ << ")";
+  } else {
+    ofLogError("Application::focusOnSelection") << "Pas de caméra active";
   }
 }
 

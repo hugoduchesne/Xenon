@@ -33,16 +33,34 @@ void Rectangle2D::drawRectangle() const {
   float x = -width_ / 2.0f;
   float y = -height_ / 2.0f;
 
-  if (filled_) {
-    ofSetColor(fillColor_);
-    ofFill();
+  // Mode texture : dessiner avec UV mapping plan
+  if (hasTexture() && texture_ && texture_->isAllocated()) {
+    ofSetColor(255, 255, 255, 255); // Blanc pour ne pas teinter
+
+    // Dessiner la texture directement avec ofTexture::draw()
+    texture_->getOFTexture().draw(x, y, width_, height_);
+
+    // Dessiner le stroke par-dessus
+    if (strokeWidth_ > 0) {
+      ofSetColor(strokeColor_);
+      ofSetLineWidth(strokeWidth_);
+      ofNoFill();
+      ofDrawRectangle(x, y, width_, height_);
+    }
+  }
+  // Mode couleur (classique)
+  else {
+    if (filled_) {
+      ofSetColor(fillColor_);
+      ofFill();
+      ofDrawRectangle(x, y, width_, height_);
+    }
+
+    ofSetColor(strokeColor_);
+    ofSetLineWidth(strokeWidth_);
+    ofNoFill();
     ofDrawRectangle(x, y, width_, height_);
   }
-
-  ofSetColor(strokeColor_);
-  ofSetLineWidth(strokeWidth_);
-  ofNoFill();
-  ofDrawRectangle(x, y, width_, height_);
 }
 
 scene::Bounds2D Rectangle2D::boundsLocal2D() const {

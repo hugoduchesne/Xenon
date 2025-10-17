@@ -2,6 +2,8 @@
 
 #include "of3dGraphics.h"
 #include "ofGraphics.h"
+#include "ofMaterial.h"
+#include "render/Renderer.h"
 
 namespace scene {
 
@@ -32,16 +34,35 @@ void Sphere3D::draw() const {
   ofRotateZDeg(glm::degrees(rot.z));
   ofScale(scale);
 
-  // Appliquer la couleur
-  ofSetColor(color_);
+  // Vérifier si l'éclairage est actif (via variable globale du Renderer)
+  if (render::g_lightingActive) {
+    // AVEC ÉCLAIRAGE : utiliser ofMaterial pour reflets/shininess
+    ofMaterial mat;
+    mat.setDiffuseColor(color_);
+    mat.setSpecularColor(specularColor_);
+    mat.setShininess(shininess_);
+    mat.begin();
 
-  // Dessiner la sphère
-  if (wireframe_) {
-    ofNoFill();
-    ofDrawSphere(0, 0, 0, radius_);
+    if (wireframe_) {
+      ofNoFill();
+      sphere_.drawWireframe();
+    } else {
+      ofFill();
+      sphere_.draw();
+    }
+
+    mat.end();
   } else {
-    ofFill();
-    ofDrawSphere(0, 0, 0, radius_);
+    // SANS ÉCLAIRAGE : simple couleur (comme avant)
+    ofSetColor(color_);
+
+    if (wireframe_) {
+      ofNoFill();
+      sphere_.drawWireframe();
+    } else {
+      ofFill();
+      sphere_.draw();
+    }
   }
 
   ofPopStyle();

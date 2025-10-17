@@ -24,6 +24,44 @@ void CameraController::setDistance(float distance) {
   updateCameraFromOrbit();
 }
 
+void CameraController::syncFromCamera() {
+  if (!camera_)
+    return;
+
+  // IMPORTANT : Synchroniser le target depuis la caméra
+  target_ = camera_->getTarget();
+
+  // Recalculer distance, azimuth et elevation depuis la position actuelle de la caméra
+  glm::vec3 currentPos = camera_->getPosition3D();
+  glm::vec3 toCamera = currentPos - target_;
+
+  // Distance
+  distance_ = glm::length(toCamera);
+  if (distance_ < 0.001f) {
+    distance_ = 100.0f; // Valeur par défaut si trop proche
+    return;
+  }
+
+  // Direction normalisée
+  glm::vec3 direction = toCamera / distance_;
+
+  // Azimuth (rotation autour de Y, dans le plan XZ)
+  // atan2(x, z) donne l'angle depuis l'axe Z positif
+  azimuth_ = std::atan2(direction.x, direction.z);
+
+  // Normaliser azimuth entre 0 et 2π
+  if (azimuth_ < 0.0f)
+    azimuth_ += 2.0f * M_PI;
+
+  // Elevation (angle vertical)
+  // asin(y) donne l'angle depuis le plan XZ
+  elevation_ = std::asin(std::clamp(direction.y, -1.0f, 1.0f));
+
+  ofLogNotice("CameraController::syncFromCamera")
+      << "Synced: distance=" << distance_ << ", azimuth=" << glm::degrees(azimuth_)
+      << "°, elevation=" << glm::degrees(elevation_) << "°";
+}
+
 void CameraController::orbit(float deltaAzimuth, float deltaElevation) {
   if (!camera_)
     return;
@@ -74,18 +112,31 @@ void CameraController::zoom(float deltaDistance) {
   if (!camera_)
     return;
 
-  // Calculer la direction de la caméra vers le target
-  glm::vec3 camPos = camera_->getPosition3D();
-  glm::vec3 direction = glm::normalize(camPos - target_);
+  // Comportement différent selon le type de caméra
+  if (camera_->getType() == scene::CameraType::ORTHOGRAPHIC) {
+    // ORTHOGRAPHIQUE : Ajuster orthoSize (zoom visuel)
+    float currentSize = camera_->getOrthoSize();
+    float newSize = currentSize + deltaDistance * 2.0f; // Facteur 2 pour sensibilité similaire
+    newSize = std::clamp(newSize, 1.0f, 10000.0f);
+    camera_->setOrthoSize(newSize);
 
-  // Nouvelle distance (clamper pour éviter de passer à travers ou trop loin)
-  distance_ -= deltaDistance;
-  distance_ = std::clamp(distance_, 10.0f, 10000.0f);
+    ofLogVerbose("CameraController::zoom") << "Ortho zoom: orthoSize=" << newSize;
+  } else {
+    // PERSPECTIVE : Déplacer la caméra (zoom physique)
+    glm::vec3 camPos = camera_->getPosition3D();
+    glm::vec3 direction = glm::normalize(camPos - target_);
 
-  // Nouvelle position = target + direction * distance
-  glm::vec3 newPos = target_ + direction * distance_;
-  camera_->setPosition(newPos);
-  camera_->lookAt(target_);
+    // Nouvelle distance (clamper pour éviter de passer à travers ou trop loin)
+    distance_ -= deltaDistance;
+    distance_ = std::clamp(distance_, 10.0f, 10000.0f);
+
+    // Nouvelle position = target + direction * distance
+    glm::vec3 newPos = target_ + direction * distance_;
+    camera_->setPosition(newPos);
+    camera_->lookAt(target_);
+
+    ofLogVerbose("CameraController::zoom") << "Persp zoom: distance=" << distance_;
+  }
 }
 
 void CameraController::setViewPreset(ViewPreset view) {
@@ -178,11 +229,11 @@ void CameraController::onMouseDragged(int x, int y, int button, bool ctrlPressed
   if (activeButton_ == 2) {
     if (shiftPressed_) {
       // Shift + Clic droit = Zoom
-      // Drag vertical : haut = zoom in, bas = zoom out
-      zoom(delta.y * zoomSensitivity_ * 0.1f);
+      // Drag vertical : haut = zoom in, bas = zoom out (inversé pour Y-up)
+      zoom(-delta.y * zoomSensitivity_ * 0.1f);
     } else {
-      // Clic droit seul = Orbit (horizontal + vertical)
-      orbit(-delta.x * orbitSensitivity_, -delta.y * orbitSensitivity_);
+      // Clic droit seul = Orbit (horizontal + vertical) - inversé pour Y-up
+      orbit(delta.x * orbitSensitivity_, delta.y * orbitSensitivity_);
     }
   }
   // Bouton 1 (milieu) = Pan
@@ -197,7 +248,8 @@ void CameraController::onMouseScrolled(float scroll) {
   if (!mouseEnabled_)
     return;
 
-  zoom(scroll * zoomSensitivity_);
+  // Inverser le scroll pour Y-up (scroll up = zoom in)
+  zoom(-scroll * zoomSensitivity_);
 }
 
 void CameraController::reset() {

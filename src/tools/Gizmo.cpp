@@ -101,25 +101,60 @@ GizmoType Gizmo::hitTest(GizmoMode mode,
                          const glm::vec2& screenPos,
                          const glm::vec3& gizmoPos,
                          float size,
-                         const ofCamera* camera) const {
+                         const ofCamera* camera,
+                         float viewportHeight) const {
+  // Si viewportHeight n'est pas fournie, utiliser la hauteur de la fenêtre
+  if (viewportHeight == 0.0f) {
+    viewportHeight = ofGetHeight();
+  }
+
   // Projeter gizmoPos 3D en 2D écran
   glm::vec2 center2D;
   if (camera) {
     // Utiliser la caméra pour projeter 3D→2D écran
     glm::vec3 screenPos3D = camera->worldToScreen(gizmoPos);
     center2D = glm::vec2(screenPos3D.x, screenPos3D.y);
+    ofLogNotice("Gizmo") << "hitTest - gizmoPos: (" << gizmoPos.x << ", " << gizmoPos.y << ", " << gizmoPos.z
+                         << ")";
+    ofLogNotice("Gizmo") << "  → center2D projeté BRUT: (" << center2D.x << ", " << center2D.y << ")";
+    ofLogNotice("Gizmo") << "  → screenPos souris BRUT: (" << screenPos.x << ", " << screenPos.y << ")";
+
+    // ✅ IMPORTANT : worldToScreen() retourne Y en coordonnées OpenGL (bottom-up)
+    // mais screenPos est en coordonnées OF (top-down) !
+    // Il faut convertir center2D en top-down aussi, en utilisant la hauteur du viewport
+    center2D.y = viewportHeight - center2D.y;
+    ofLogNotice("Gizmo") << "  → center2D CORRIGÉ (top-down): (" << center2D.x << ", " << center2D.y << ")";
+    ofLogNotice("Gizmo") << "  → viewportHeight utilisée: " << viewportHeight;
   } else {
     // Fallback : projection simple (ignorer Z)
     center2D = glm::vec2(gizmoPos.x, gizmoPos.y);
   }
 
-  float threshold = kGizmoHitThreshold; // Tolérance de sélection
+  // ✅ IMPORTANT : Calculer la taille du gizmo EN PIXELS À L'ÉCRAN
+  // Le 'size' passé est en unités monde (cm), mais on doit calculer combien ça fait en pixels
+  float screenSize = size; // Par défaut (si pas de caméra)
+  if (camera) {
+    // Projeter un point à 'size' unités du centre sur l'axe X
+    glm::vec3 sizeTestPoint = gizmoPos + glm::vec3(size, 0, 0);
+    glm::vec3 sizeTestScreen = camera->worldToScreen(sizeTestPoint);
+    glm::vec2 sizeTest2D(sizeTestScreen.x, sizeTestScreen.y);
+
+    // Calculer la distance en pixels entre le centre et ce point
+    screenSize = glm::length(sizeTest2D - center2D);
+    ofLogNotice("Gizmo") << "  → size monde: " << size << " → size écran: " << screenSize << " pixels";
+  }
+
+  // ✅ Le threshold doit être proportionnel à la taille du gizmo à l'écran
+  // Utilisons 25% de la taille du gizmo (au lieu d'un threshold fixe)
+  float threshold = screenSize * 0.25f;
+  ofLogNotice("Gizmo") << "  → threshold adaptatif: " << threshold << " pixels";
 
   // Helper pour projeter 3D→2D
   auto projectTo2D = [&](const glm::vec3& pos3D) -> glm::vec2 {
     if (camera) {
       glm::vec3 screen3D = camera->worldToScreen(pos3D);
-      return glm::vec2(screen3D.x, screen3D.y);
+      // ✅ Convertir Y de bottom-up (OpenGL) vers top-down (OF)
+      return glm::vec2(screen3D.x, viewportHeight - screen3D.y);
     }
     return glm::vec2(pos3D.x, pos3D.y);
   };
@@ -128,19 +163,25 @@ GizmoType Gizmo::hitTest(GizmoMode mode,
   case GizmoMode::Translate: {
     // Axe X (horizontal vers la droite)
     glm::vec2 axisXEnd = projectTo2D(gizmoPos + glm::vec3(size, 0, 0));
-    if (distanceToSegment(screenPos, center2D, axisXEnd) < threshold) {
+    float distX = distanceToSegment(screenPos, center2D, axisXEnd);
+    ofLogNotice("Gizmo") << "  → Axe X: end=(" << axisXEnd.x << ", " << axisXEnd.y << ") dist=" << distX;
+    if (distX < threshold) {
       return GizmoType::TranslateX;
     }
 
     // Axe Y (vertical vers le haut)
     glm::vec2 axisYEnd = projectTo2D(gizmoPos + glm::vec3(0, size, 0));
-    if (distanceToSegment(screenPos, center2D, axisYEnd) < threshold) {
+    float distY = distanceToSegment(screenPos, center2D, axisYEnd);
+    ofLogNotice("Gizmo") << "  → Axe Y: end=(" << axisYEnd.x << ", " << axisYEnd.y << ") dist=" << distY;
+    if (distY < threshold) {
       return GizmoType::TranslateY;
     }
 
     // Axe Z (diagonal vers le haut-gauche en 2D, mais vraiment en profondeur)
     glm::vec2 axisZEnd = projectTo2D(gizmoPos + glm::vec3(0, 0, size));
-    if (distanceToSegment(screenPos, center2D, axisZEnd) < threshold) {
+    float distZ = distanceToSegment(screenPos, center2D, axisZEnd);
+    ofLogNotice("Gizmo") << "  → Axe Z: end=(" << axisZEnd.x << ", " << axisZEnd.y << ") dist=" << distZ;
+    if (distZ < threshold) {
       return GizmoType::TranslateZ;
     }
     break;

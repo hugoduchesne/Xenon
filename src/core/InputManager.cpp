@@ -173,10 +173,10 @@ void InputManager::processKeyboardInput(bool uiWantsKeyboard) {
       case 'g':
         action = Action::GroupSelectedObjects;
         break;
-      case 'F':
+      case 'f':
         action = Action::Focus;
         break;
-      case 'X':
+      case 'x':
         action = Action::ToggleGizmoSpace;
         break;
       default:

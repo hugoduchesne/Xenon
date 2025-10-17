@@ -98,6 +98,7 @@ public:
    * @param gizmoPos Position monde 3D du gizmo
    * @param size Taille du gizmo (pixels)
    * @param camera Caméra pour la projection 3D→2D (nullptr = projection simple XY)
+   * @param viewportHeight Hauteur du viewport actif (pour conversion Y, défaut = fenêtre complète)
    * @return Type d'axe cliqué (None si aucun)
    * @complexity O(1) - teste les 3 axes
    */
@@ -105,7 +106,8 @@ public:
                     const glm::vec2& screenPos,
                     const glm::vec3& gizmoPos,
                     float size = kGizmoDefaultSize,
-                    const ofCamera* camera = nullptr) const;
+                    const ofCamera* camera = nullptr,
+                    float viewportHeight = 0.0f) const;
 
   // Couleurs des axes
   static ofColor colorX() {

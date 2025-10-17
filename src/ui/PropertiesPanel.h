@@ -20,6 +20,10 @@ namespace editor {
 class History;
 }
 
+namespace rendering {
+class VariantManager;
+}
+
 namespace ui {
 
 /**
@@ -80,6 +84,12 @@ public:
   void setHistory(editor::History* history);
 
   /**
+   * @brief Définit le gestionnaire de variants
+   * @param variantManager Pointeur vers VariantManager (non-null)
+   */
+  void setVariantManager(rendering::VariantManager* variantManager);
+
+  /**
    * @brief Met à jour les sliders selon le type d'objet sélectionné
    * @complexity O(1) - simple affectation de valeurs
    */
@@ -105,6 +115,7 @@ private:
   scene::SelectionManager* selectionManager_;
   tools::ToolManager* toolManager_;
   editor::History* history_ = nullptr;
+  rendering::VariantManager* variantManager_ = nullptr;
 
   // Sous-fonctions de update() (refactor Lot #1)
   void handleBackgroundColorChange();
@@ -156,6 +167,11 @@ private:
   ofxToggle wireframeToggle_;
   ofxToggle showBoundsToggle_;
 
+  // Variants visuels
+  ofxLabel variantLabel_;
+  std::vector<std::shared_ptr<ofxButton>> variantButtons_; // Boutons dynamiques pour chaque variant
+  std::vector<int> variantIndices_;                        // Index correspondant à chaque bouton
+
   // Callbacks
   void onBgColorChanged(ofColor& value);
   void onPositionChanged(float& value);
@@ -174,6 +190,9 @@ private:
   void onMaterialChanged(float& value);
   void onWireframeChanged(bool& value);
   void onShowBoundsChanged(bool& value);
+
+  // Callback variants
+  void onVariantButtonPressed(int variantIndex);
 
   // Objet actuellement affiché
   scene::SceneObject* currentObject_;

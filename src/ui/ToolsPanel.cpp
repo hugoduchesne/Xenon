@@ -51,6 +51,9 @@ void ToolsPanel::setup() {
   createLightBtn_.setup("Light");
   createCameraBtn_.setup("Camera");
 
+  // Setup lighting toggle (activé par défaut)
+  lightingToggle_.setup("Lighting Enabled", true);
+
   // Position buttons
   float yPos = 20;
   float spacing = 30;
@@ -132,6 +135,9 @@ void ToolsPanel::setup() {
   guiPanel_.add(&createLightBtn_);
   guiPanel_.add(&createCameraBtn_);
 
+  // LIGHTING group
+  guiPanel_.add(&lightingToggle_);
+
   // Connect events
   selectToolBtn_.addListener(this, &ToolsPanel::onSelectTool);
   moveToolBtn_.addListener(this, &ToolsPanel::onMoveTool);
@@ -153,6 +159,8 @@ void ToolsPanel::setup() {
   camBackBtn_.addListener(this, &ToolsPanel::onCamBack);
   camLeftBtn_.addListener(this, &ToolsPanel::onCamLeft);
   camRightBtn_.addListener(this, &ToolsPanel::onCamRight);
+
+  lightingToggle_.addListener(this, &ToolsPanel::onLightingToggle);
 
   createRectBtn_.addListener(this, &ToolsPanel::onCreateRect);
   createEllipseBtn_.addListener(this, &ToolsPanel::onCreateEllipse);
@@ -345,6 +353,16 @@ void ToolsPanel::updateToolButtons(const std::string& activeTool) {
   moveToolBtn_.setBackgroundColor(activeTool == "Translate" ? ofColor::green : ofColor::darkGreen);
   rotateToolBtn_.setBackgroundColor(activeTool == "Rotate" ? ofColor::green : ofColor::darkGreen);
   scaleToolBtn_.setBackgroundColor(activeTool == "Scale" ? ofColor::green : ofColor::darkGreen);
+}
+
+void ToolsPanel::setLightingCallback(std::function<void(bool)> callback) {
+  lightingCallback_ = callback;
+}
+
+void ToolsPanel::onLightingToggle(bool& value) {
+  if (lightingCallback_) {
+    lightingCallback_(value);
+  }
 }
 
 } // namespace ui

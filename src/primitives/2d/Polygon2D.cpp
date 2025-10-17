@@ -1,6 +1,7 @@
 #include "Polygon2D.h"
 
 #include "ofGraphics.h"
+#include "ofMesh.h"
 #include "ofPath.h"
 
 #include <cmath>
@@ -30,33 +31,87 @@ void Polygon2D::draw() const {
 
 // Helper : dessiner le polygone via ofPath
 void Polygon2D::drawPolygon() const {
-  ofPath path;
-  path.setCircleResolution(numSides_);
+  // Calculer les vertices du polygone
+  std::vector<glm::vec2> vertices;
+  vertices.reserve(numSides_);
 
-  // Calculer les points du polygone
   for (int i = 0; i < numSides_; ++i) {
     float angle = (i * 2.0f * M_PI / numSides_) - M_PI / 2.0f; // Commence en haut
     float x = radius_ * cos(angle);
     float y = radius_ * sin(angle);
+    vertices.push_back(glm::vec2(x, y));
+  }
 
-    if (i == 0) {
-      path.moveTo(x, y);
-    } else {
-      path.lineTo(x, y);
+  // Mode texture : dessiner avec UV mapping bbox
+  if (hasTexture() && texture_ && texture_->isAllocated()) {
+    ofSetColor(255, 255, 255, 255); // Blanc pour ne pas teinter
+
+    // Calculer bounding box des vertices
+    glm::vec2 min(FLT_MAX, FLT_MAX);
+    glm::vec2 max(-FLT_MAX, -FLT_MAX);
+
+    for (const auto& v : vertices) {
+      min = glm::min(min, v);
+      max = glm::max(max, v);
+    }
+
+    glm::vec2 size = max - min;
+
+    // Créer mesh pour polygone texturé
+    ofMesh mesh;
+    mesh.setMode(OF_PRIMITIVE_TRIANGLE_FAN);
+
+    for (const auto& v : vertices) {
+      // UV mapping bbox : normaliser dans [0,1]
+      glm::vec2 uv = (v - min) / size;
+
+      mesh.addVertex(ofVec3f(v.x, v.y, 0));
+      mesh.addTexCoord(ofVec2f(uv.x, uv.y));
+      mesh.addColor(ofColor(255));
+    }
+
+    // Dessiner avec texture
+    texture_->bind();
+    mesh.draw();
+    texture_->unbind();
+
+    // Dessiner le stroke par-dessus
+    if (strokeWidth_ > 0) {
+      ofSetColor(strokeColor_);
+      ofSetLineWidth(strokeWidth_);
+      ofNoFill();
+      ofBeginShape();
+      for (const auto& v : vertices) {
+        ofVertex(v.x, v.y);
+      }
+      ofEndShape(true);
     }
   }
-  path.close();
+  // Mode couleur (classique avec ofPath)
+  else {
+    ofPath path;
+    path.setCircleResolution(numSides_);
 
-  if (filled_) {
-    path.setFillColor(fillColor_);
-    path.setFilled(true);
-  } else {
-    path.setFilled(false);
+    for (size_t i = 0; i < vertices.size(); ++i) {
+      if (i == 0) {
+        path.moveTo(vertices[i].x, vertices[i].y);
+      } else {
+        path.lineTo(vertices[i].x, vertices[i].y);
+      }
+    }
+    path.close();
+
+    if (filled_) {
+      path.setFillColor(fillColor_);
+      path.setFilled(true);
+    } else {
+      path.setFilled(false);
+    }
+
+    path.setStrokeColor(strokeColor_);
+    path.setStrokeWidth(strokeWidth_);
+    path.draw();
   }
-
-  path.setStrokeColor(strokeColor_);
-  path.setStrokeWidth(strokeWidth_);
-  path.draw();
 }
 
 scene::Bounds2D Polygon2D::boundsLocal2D() const {

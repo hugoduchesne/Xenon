@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include "Bounds3D.h"
 #include "Object3D.h"
 #include "ofCamera.h"
 
@@ -129,6 +130,18 @@ public:
   void moveForward(float distance);
   void moveRight(float distance);
   void moveUp(float distance);
+
+  /**
+   * @brief Focus la caméra sur une bounding box
+   * @param bounds Bounding box à cadrer
+   * @param padding Facteur de padding (1.2 = 20% d'espace autour)
+   * @details Calcule distance nécessaire pour encadrer bounds dans la vue.
+   *          - Perspective : ajuste distance via FOV
+   *          - Orthographique : ajuste orthoSize
+   * @pre bounds.isValid() == true
+   * @note La direction de la caméra (lookAt) est préservée
+   */
+  void focusOnBounds(const scene::Bounds3D& bounds, float padding = 1.2f);
 
   /**
    * @brief Synchronise ofCamera depuis Object3D

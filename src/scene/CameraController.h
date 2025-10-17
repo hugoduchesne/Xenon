@@ -69,6 +69,16 @@ public:
     return distance_;
   }
 
+  /**
+   * @brief Synchronise le contrôleur depuis la position actuelle de la caméra
+   * @details Recalcule azimuth_, elevation_, et distance_ depuis camera_->getPosition3D()
+   *          Utile après un focusOnBounds() ou un setViewPreset() pour que les
+   *          contrôles souris continuent à fonctionner correctement.
+   * @pre camera_ != nullptr
+   * @note Appeler après toute modification directe de la position de la caméra
+   */
+  void syncFromCamera();
+
   // Contrôles interactifs
   /**
    * @brief Orbite autour de la cible

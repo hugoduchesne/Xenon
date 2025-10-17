@@ -9,7 +9,12 @@
 
 namespace render {
 
-Renderer::Renderer() {}
+// Variable globale pour l'état d'éclairage pendant le rendu
+bool g_lightingActive = false;
+
+Renderer::Renderer() {
+  setupLighting();
+}
 
 void Renderer::setup(const std::array<scene::Camera*, 4>& cameras, int windowWidth, int windowHeight) {
   cameras_ = cameras;
@@ -74,7 +79,22 @@ void Renderer::renderViewport(const Viewport& viewport,
   // 2. Commencer le rendu avec la caméra du viewport
   viewport.camera->begin(viewport.rect);
 
-  // 3. Dessiner la scène
+  // ========== ÉCLAIRAGE CONDITIONNEL PAR TYPE DE CAMÉRA ==========
+  // Perspective = avec éclairage (beau, réaliste)
+  // Orthographiques (Top/Front/Right) = sans éclairage (flat, technique, plus rapide)
+  bool useLighting = lightingEnabled_ && (viewport.camera->getType() == scene::CameraType::PERSPECTIVE);
+
+  // Mettre à jour la variable globale pour que les primitives sachent quoi faire
+  g_lightingActive = useLighting;
+
+  if (useLighting) {
+    ofEnableLighting();
+    keyLight_.enable();
+    fillLight_.enable();
+    rimLight_.enable();
+  }
+
+  // 4. Dessiner la scène complète
   if (viewport.showGrid) {
     drawGrid3D();
   }
@@ -87,6 +107,14 @@ void Renderer::renderViewport(const Viewport& viewport,
   }
 
   viewport.camera->end();
+
+  // 5. Désactiver l'éclairage (si on l'avait activé)
+  if (useLighting) {
+    keyLight_.disable();
+    fillLight_.disable();
+    rimLight_.disable();
+    ofDisableLighting();
+  }
 
   // 4. Désactiver scissor test
   glDisable(GL_SCISSOR_TEST);
@@ -153,31 +181,31 @@ void Renderer::drawGrid3D() {
   int divisions = 40;
   float step = gridSize / divisions;
 
-  // Dessiner la grille au sol (plan XY, Z=0)
+  // Dessiner la grille au sol (plan XZ, Y=0) - CORRECT pour Y-up
   for (int i = 0; i <= divisions; i++) {
     float pos = -gridSize / 2 + i * step;
 
-    // Lignes parallèles à X
-    ofDrawLine(pos, -gridSize / 2, 0, pos, gridSize / 2, 0);
+    // Lignes parallèles à X (gauche-droite)
+    ofDrawLine(pos, 0, -gridSize / 2, pos, 0, gridSize / 2);
 
-    // Lignes parallèles à Y
-    ofDrawLine(-gridSize / 2, pos, 0, gridSize / 2, pos, 0);
+    // Lignes parallèles à Z (avant-arrière)
+    ofDrawLine(-gridSize / 2, 0, pos, gridSize / 2, 0, pos);
   }
 
   // Axes principaux en couleur
   ofSetLineWidth(2);
 
-  // Axe X (rouge)
+  // Axe X (rouge) - Gauche/Droite
   ofSetColor(255, 0, 0);
   ofDrawLine(-gridSize / 2, 0, 0, gridSize / 2, 0, 0);
 
-  // Axe Y (vert)
+  // Axe Y (vert) - Haut/Bas (vertical)
   ofSetColor(0, 255, 0);
-  ofDrawLine(0, -gridSize / 2, 0, 0, gridSize / 2, 0);
+  ofDrawLine(0, 0, 0, 0, 400, 0);
 
-  // Axe Z (bleu)
+  // Axe Z (bleu) - Avant/Arrière
   ofSetColor(0, 100, 255);
-  ofDrawLine(0, 0, 0, 0, 0, 200);
+  ofDrawLine(0, 0, -gridSize / 2, 0, 0, gridSize / 2);
 
   ofPopStyle();
 }
@@ -204,6 +232,40 @@ void Renderer::drawDebugInfo(const std::string& toolName,
       ofGetHeight() - 20);
 
   ofPopStyle();
+}
+
+void Renderer::setupLighting() {
+  // Configuration 3-point lighting classique (key, fill, rim)
+
+  // ========== KEY LIGHT (Lumière principale) ==========
+  // Positionnée en haut à droite de la scène, devant
+  // Lumière directionnelle blanche, intensité forte
+  keyLight_.setDirectional();
+  keyLight_.setPosition(500, 800, 500); // Haut-droite-devant
+  keyLight_.lookAt(glm::vec3(0, 0, 0));
+  keyLight_.setDiffuseColor(ofColor(255, 255, 255));  // Blanc pur
+  keyLight_.setSpecularColor(ofColor(255, 255, 255)); // Reflets blancs
+  keyLight_.setAmbientColor(ofColor(50, 50, 50));     // Lumière ambiante douce
+
+  // ========== FILL LIGHT (Lumière de remplissage) ==========
+  // Positionnée à gauche, plus douce, pour adoucir les ombres
+  // Lumière directionnelle, intensité moyenne
+  fillLight_.setDirectional();
+  fillLight_.setPosition(-400, 300, 300); // Gauche-devant
+  fillLight_.lookAt(glm::vec3(0, 0, 0));
+  fillLight_.setDiffuseColor(ofColor(150, 150, 180));  // Bleu doux (simule ciel)
+  fillLight_.setSpecularColor(ofColor(100, 100, 100)); // Reflets doux
+
+  // ========== RIM LIGHT (Lumière de contour) ==========
+  // Positionnée derrière, pour créer un halo/contour
+  // Lumière directionnelle, intensité moyenne
+  rimLight_.setDirectional();
+  rimLight_.setPosition(0, 400, -600); // Derrière-haut
+  rimLight_.lookAt(glm::vec3(0, 0, 0));
+  rimLight_.setDiffuseColor(ofColor(200, 200, 220));  // Blanc-bleu léger
+  rimLight_.setSpecularColor(ofColor(150, 150, 150)); // Reflets moyens
+
+  ofLogNotice("Renderer") << "Lighting configured: 3-point lighting (key + fill + rim)";
 }
 
 } // namespace render

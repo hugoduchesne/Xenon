@@ -3,6 +3,7 @@
 #include "ToolHelpers.h"
 #include "editor/History.h"
 #include "editor/commands/TransformCommand.h"
+#include "ofAppRunner.h"
 #include "ofGraphics.h"
 #include "scene/Object3D.h"
 
@@ -12,12 +13,23 @@ TranslateTool::TranslateTool(scene::SelectionManager& selectionMgr)
     : Tool("Translate"), selectionMgr_(selectionMgr) {}
 
 void TranslateTool::onMouseDown(glm::vec2 screenPos, glm::vec2 worldPos, const core::Modifiers& mods) {
-  if (!selectionMgr_.hasSelection())
+  ofLogNotice("TranslateTool") << "onMouseDown appelé - screenPos: (" << screenPos.x << ", " << screenPos.y
+                               << ")";
+  ofLogNotice("TranslateTool") << "Camera: " << (camera_ ? "OK" : "NULL");
+
+  if (!selectionMgr_.hasSelection()) {
+    ofLogNotice("TranslateTool") << "Pas de sélection, abandon";
     return;
+  }
 
   // Tester si on clique sur un axe du gizmo
   glm::vec3 center = getSelectionCenter3D(selectionMgr_);
-  activeAxis_ = gizmo_.hitTest(GizmoMode::Translate, screenPos, center, 50.0f, camera_);
+  ofLogNotice("TranslateTool") << "Centre sélection: (" << center.x << ", " << center.y << ", " << center.z
+                               << ")";
+
+  // ✅ Passer ofGetHeight() pour la conversion Y (TODO : utiliser viewport height en quad view)
+  activeAxis_ = gizmo_.hitTest(GizmoMode::Translate, screenPos, center, 50.0f, camera_, ofGetHeight());
+  ofLogNotice("TranslateTool") << "Hit test résultat: " << (int) activeAxis_;
 
   if (activeAxis_ != GizmoType::None) {
     isDragging_ = true;
@@ -44,6 +56,13 @@ void TranslateTool::onMouseDown(glm::vec2 screenPos, glm::vec2 worldPos, const c
       }
 
       glm::vec3 axisEnd2D = camera_->worldToScreen(axisEnd3D);
+
+      // ✅ IMPORTANT : worldToScreen() retourne Y en bottom-up (OpenGL)
+      // Convertir en top-down (OF) pour être cohérent avec les coordonnées souris
+      float h = ofGetHeight();
+      center2D.y = h - center2D.y;
+      axisEnd2D.y = h - axisEnd2D.y;
+
       axisDirection2D_ = glm::normalize(glm::vec2(axisEnd2D.x - center2D.x, axisEnd2D.y - center2D.y));
     } else {
       // Fallback sans caméra
@@ -134,16 +153,33 @@ void TranslateTool::applyTranslation(glm::vec2 delta) {
   // Déterminer le delta selon l'axe sélectionné
   switch (activeAxis_) {
   case GizmoType::TranslateX:
-    translationDelta = glm::vec3(delta.x, 0.0f, 0.0f);
-    break;
   case GizmoType::TranslateY:
-    translationDelta = glm::vec3(0.0f, delta.y, 0.0f);
-    break;
   case GizmoType::TranslateZ:
-    // Pour l'axe Z, projeter le delta 2D sur la direction de l'axe Z projeté
+    // Pour les axes 3D, projeter le delta 2D sur la direction de l'axe projeté
     {
       float projectedDistance = glm::dot(delta, axisDirection2D_);
-      translationDelta = glm::vec3(0.0f, 0.0f, -projectedDistance); // Inversé pour correspondre à l'intuition
+
+      // CORRECTION : Inverser le signe pour Y et Z
+      // (la projection 2D→3D a un signe opposé pour ces axes selon la vue caméra)
+      if (activeAxis_ == GizmoType::TranslateY || activeAxis_ == GizmoType::TranslateZ) {
+        projectedDistance = -projectedDistance;
+      }
+
+      // Appliquer le mouvement sur le bon axe en monde
+      switch (activeAxis_) {
+      case GizmoType::TranslateX:
+        translationDelta = glm::vec3(projectedDistance, 0.0f, 0.0f);
+        break;
+      case GizmoType::TranslateY:
+        translationDelta = glm::vec3(0.0f, projectedDistance, 0.0f);
+        break;
+      case GizmoType::TranslateZ:
+        translationDelta = glm::vec3(0.0f, 0.0f, projectedDistance);
+        break;
+      default:
+        translationDelta = glm::vec3(0.0f);
+        break;
+      }
     }
     break;
   default:

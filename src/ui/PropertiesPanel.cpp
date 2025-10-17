@@ -9,6 +9,7 @@
 #include "primitives/2d/Star2D.h"
 #include "primitives/3d/Cube3D.h"
 #include "primitives/3d/Sphere3D.h"
+#include "render/VariantManager.h"
 #include "scene/Object2D.h"
 #include "scene/Object3D.h"
 #include "tools/RotateTool.h"
@@ -47,8 +48,8 @@ void PropertiesPanel::setup() {
 
   // Rotation et échelle
   rotationSlider_.setup("Rotation", 0, -360, 360);
-  scaleXSlider_.setup("Scale X", 1, 0.1, 5);
-  scaleYSlider_.setup("Scale Y", 1, 0.1, 5);
+  scaleXSlider_.setup("Scale X", 1, 0.01, 100);
+  scaleYSlider_.setup("Scale Y", 1, 0.01, 100);
 
   // Couleurs
   fillColorSlider_.setup("Fill Color", ofColor::white, ofColor::black, ofColor::white);
@@ -63,7 +64,7 @@ void PropertiesPanel::setup() {
   rotationXSlider_.setup("Rotation X", 0, -360, 360);
   rotationYSlider_.setup("Rotation Y", 0, -360, 360);
   rotationZSlider_.setup("Rotation Z", 0, -360, 360);
-  scaleZSlider_.setup("Scale Z", 1, 0.1, 5);
+  scaleZSlider_.setup("Scale Z", 1, 0.01, 100);
 
   // Matériaux 3D
   colorSlider3D_.setup("Color", ofColor::white, ofColor::black, ofColor::white);
@@ -120,6 +121,19 @@ void PropertiesPanel::update() {
   handleColorSliderChanges();
   handleTransform3DSliderChanges();
   handlePendingSliderCommand(); // Enregistrer commande si slider drag terminé
+
+  // VARIANTS : Désactivé
+  /*
+  for (size_t i = 0; i < variantButtons_.size(); ++i) {
+    if (variantButtons_[i]) {
+      bool isClicked = static_cast<bool>(*variantButtons_[i]);
+      if (isClicked) {
+        onVariantButtonPressed(variantIndices_[i]);
+        break;
+      }
+    }
+  }
+  */
 }
 
 void PropertiesPanel::draw() {
@@ -139,6 +153,10 @@ void PropertiesPanel::setToolManager(tools::ToolManager* toolManager) {
 
 void PropertiesPanel::setHistory(editor::History* history) {
   history_ = history;
+}
+
+void PropertiesPanel::setVariantManager(rendering::VariantManager* variantManager) {
+  variantManager_ = variantManager;
 }
 
 void PropertiesPanel::updateProperties() {
@@ -200,9 +218,10 @@ void PropertiesPanel::updateProperties() {
     posXSlider_ = pos3D.x;
     posYSlider_ = pos3D.y;
     posZSlider_ = pos3D.z;
-    rotationXSlider_ = rot3D.x;
-    rotationYSlider_ = rot3D.y;
-    rotationZSlider_ = rot3D.z;
+    // Convertir radians → degrés pour l'affichage
+    rotationXSlider_ = glm::degrees(rot3D.x);
+    rotationYSlider_ = glm::degrees(rot3D.y);
+    rotationZSlider_ = glm::degrees(rot3D.z);
     scaleXSlider_ = scale3D.x;
     scaleYSlider_ = scale3D.y;
     scaleZSlider_ = scale3D.z;
@@ -262,6 +281,29 @@ void PropertiesPanel::rebuildPanel() {
     guiPanel_.add(&shininessSlider_);
     guiPanel_.add(&wireframeToggle_);
     guiPanel_.add(&showBoundsToggle_);
+
+    // VARIANTS : Désactivé (UI trop encombrée)
+    /*
+    if (variantManager_ && currentObject_) {
+      std::string meshType = currentObject_->getTypeIcon();
+      const auto& variants = variantManager_->getVariants(meshType);
+
+      if (!variants.empty()) {
+        variantLabel_.setup("Variants", "");
+        guiPanel_.add(&variantLabel_);
+
+        variantButtons_.clear();
+        variantIndices_.clear();
+        for (size_t i = 0; i < variants.size(); ++i) {
+          auto button = std::make_shared<ofxButton>();
+          button->setup(variants[i].name);
+          variantIndices_.push_back(static_cast<int>(i));
+          variantButtons_.push_back(button);
+          guiPanel_.add(button.get());
+        }
+      }
+    }
+    */
   } else if (hasObject2D_) {
     // Contrôles pour objets 2D
     guiPanel_.add(&posXSlider_);
@@ -275,6 +317,29 @@ void PropertiesPanel::rebuildPanel() {
     guiPanel_.add(&strokeWidthSlider_);
     guiPanel_.add(&widthSlider_);
     guiPanel_.add(&heightSlider_);
+
+    // VARIANTS : Désactivé (UI trop encombrée)
+    /*
+    if (variantManager_ && currentObject_) {
+      std::string meshType = currentObject_->getTypeIcon();
+      const auto& variants = variantManager_->getVariants(meshType);
+
+      if (!variants.empty()) {
+        variantLabel_.setup("Variants", "");
+        guiPanel_.add(&variantLabel_);
+
+        variantButtons_.clear();
+        variantIndices_.clear();
+        for (size_t i = 0; i < variants.size(); ++i) {
+          auto button = std::make_shared<ofxButton>();
+          button->setup(variants[i].name);
+          variantIndices_.push_back(static_cast<int>(i));
+          variantButtons_.push_back(button);
+          guiPanel_.add(button.get());
+        }
+      }
+    }
+    */
   }
 }
 
@@ -330,9 +395,10 @@ void PropertiesPanel::handleToolTransformationEnd() {
       posXSlider_ = currentPos.x;
       posYSlider_ = currentPos.y;
       posZSlider_ = currentPos.z;
-      rotationXSlider_ = currentRot.x;
-      rotationYSlider_ = currentRot.y;
-      rotationZSlider_ = currentRot.z;
+      // Convertir radians → degrés pour l'affichage
+      rotationXSlider_ = glm::degrees(currentRot.x);
+      rotationYSlider_ = glm::degrees(currentRot.y);
+      rotationZSlider_ = glm::degrees(currentRot.z);
       scaleXSlider_ = currentScale.x;
       scaleYSlider_ = currentScale.y;
       scaleZSlider_ = currentScale.z;
@@ -411,11 +477,13 @@ void PropertiesPanel::handleTransform3DSliderChanges() {
 
   // Rotation 3D
   glm::vec3 currentRot = obj3D->getRotation3D();
-  glm::vec3 sliderRot(static_cast<float>(rotationXSlider_),
-                      static_cast<float>(rotationYSlider_),
-                      static_cast<float>(rotationZSlider_));
-  if (glm::length(currentRot - sliderRot) > 0.01f) {
-    obj3D->setRotation3D(sliderRot);
+  // Convertir degrés → radians avant de set
+  glm::vec3 sliderRotDegrees(static_cast<float>(rotationXSlider_),
+                             static_cast<float>(rotationYSlider_),
+                             static_cast<float>(rotationZSlider_));
+  glm::vec3 sliderRotRadians = glm::radians(sliderRotDegrees);
+  if (glm::length(currentRot - sliderRotRadians) > 0.01f) {
+    obj3D->setRotation3D(sliderRotRadians);
   }
 
   // Scale 3D
@@ -612,9 +680,11 @@ void PropertiesPanel::onRotation3DChanged(float& value) {
     pendingSliderTransform_ = SliderTransformType::Rotate;
   }
 
-  obj3D->setRotation3D(glm::vec3(static_cast<float>(rotationXSlider_),
-                                 static_cast<float>(rotationYSlider_),
-                                 static_cast<float>(rotationZSlider_)));
+  // Convertir degrés → radians avant de set
+  glm::vec3 rotDegrees(static_cast<float>(rotationXSlider_),
+                       static_cast<float>(rotationYSlider_),
+                       static_cast<float>(rotationZSlider_));
+  obj3D->setRotation3D(glm::radians(rotDegrees));
 }
 
 void PropertiesPanel::onScale3DChanged(float& value) {
@@ -750,6 +820,33 @@ void PropertiesPanel::handlePendingSliderCommand() {
   }
 
   wasMousePressed_ = isMousePressed;
+}
+
+void PropertiesPanel::onVariantButtonPressed(int variantIndex) {
+  if (!currentObject_ || !variantManager_) {
+    return;
+  }
+
+  // Déterminer le type de mesh de l'objet
+  std::string meshType = currentObject_->getTypeIcon();
+
+  // Récupérer le variant
+  const rendering::Variant* variant = variantManager_->getVariantByIndex(meshType, variantIndex);
+
+  if (!variant) {
+    ofLogWarning("PropertiesPanel") << "Variant index " << variantIndex << " not found for " << meshType;
+    return;
+  }
+
+  // Appliquer le variant à l'objet (cast vers Object3D car variants ne s'appliquent qu'aux objets 3D/2D)
+  if (auto* obj3D = dynamic_cast<scene::Object3D*>(currentObject_)) {
+    variant->applyTo(obj3D);
+    ofLogNotice("PropertiesPanel") << "Applied variant '" << variant->name << "' to "
+                                   << currentObject_->getName();
+
+    // Mettre à jour les sliders pour refléter les nouvelles valeurs
+    updateProperties();
+  }
 }
 
 } // namespace ui

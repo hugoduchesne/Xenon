@@ -20,13 +20,25 @@ UngroupCommand::UngroupCommand(scene::GroupManager& groupManager,
 }
 
 void UngroupCommand::execute() {
+  // Si group_ est null, essayer de retrouver le groupe dans la sélection
   if (!group_) {
-    ofLogWarning("UngroupCommand") << "Impossible de dégrouper : groupe null";
+    auto currentSelection = selectionManager_.getSelectedObjects();
+    for (auto* obj : currentSelection) {
+      if (auto* grp = dynamic_cast<scene::GroupNode*>(obj)) {
+        if (grp->getName() == groupName_) {
+          group_ = grp;
+          break;
+        }
+      }
+    }
+  }
+
+  if (!group_) {
+    ofLogWarning("UngroupCommand") << "Impossible de dégrouper : groupe non trouvé";
     return;
   }
 
   // Sauvegarder les enfants avant le dégroupement
-  // (GroupManager::ungroupObjects va sélectionner les objets extraits)
   extractedObjects_.clear();
 
   // Dégrouper via GroupManager
@@ -49,9 +61,23 @@ void UngroupCommand::undo() {
     return;
   }
 
+  // Vérifier que les objets extraits sont toujours valides
+  // (ils peuvent avoir été supprimés entre temps)
+  std::vector<scene::SceneObject*> validObjects;
+  for (auto* obj : extractedObjects_) {
+    // Note: On ne peut pas vraiment vérifier si le pointeur est valide
+    // On fait confiance au fait qu'on n'a pas supprimé les objets
+    validObjects.push_back(obj);
+  }
+
+  if (validObjects.empty()) {
+    ofLogWarning("UngroupCommand") << "Aucun objet valide à regrouper";
+    return;
+  }
+
   // Sélectionner les objets extraits
   selectionManager_.clearSelection();
-  for (auto* obj : extractedObjects_) {
+  for (auto* obj : validObjects) {
     selectionManager_.select(obj, true);
   }
 
@@ -59,11 +85,9 @@ void UngroupCommand::undo() {
   group_ = groupManager_.groupSelectedObjects();
 
   if (group_) {
-    // Restaurer le nom original du groupe
-    // (GroupManager génère "Group_N", on veut le nom d'origine)
-    // Note : GroupNode devrait avoir un setName(), sinon on garde le nouveau nom
     ofLogVerbose("UngroupCommand") << "Groupe recréé : " << group_->getName();
-    extractedObjects_.clear();
+    // NE PAS clear extractedObjects_ pour permettre un redo ultérieur
+    // extractedObjects_.clear();
   } else {
     ofLogError("UngroupCommand") << "Échec de la recréation du groupe";
   }

@@ -2,6 +2,8 @@
 
 #include "of3dGraphics.h"
 #include "ofGraphics.h"
+#include "ofMaterial.h"
+#include "render/Renderer.h"
 
 namespace scene {
 
@@ -31,16 +33,35 @@ void Cube3D::draw() const {
   ofRotateZDeg(glm::degrees(rot.z));
   ofScale(scale);
 
-  // Appliquer la couleur
-  ofSetColor(color_);
+  // Vérifier si l'éclairage est actif (via variable globale du Renderer)
+  if (render::g_lightingActive) {
+    // AVEC ÉCLAIRAGE : utiliser ofMaterial pour reflets/shininess
+    ofMaterial mat;
+    mat.setDiffuseColor(color_);
+    mat.setSpecularColor(specularColor_);
+    mat.setShininess(shininess_);
+    mat.begin();
 
-  // Dessiner le cube
-  if (wireframe_) {
-    ofNoFill();
-    ofDrawBox(0, 0, 0, size_);
+    if (wireframe_) {
+      ofNoFill();
+      box_.drawWireframe();
+    } else {
+      ofFill();
+      box_.draw();
+    }
+
+    mat.end();
   } else {
-    ofFill();
-    ofDrawBox(0, 0, 0, size_);
+    // SANS ÉCLAIRAGE : simple couleur (comme avant)
+    ofSetColor(color_);
+
+    if (wireframe_) {
+      ofNoFill();
+      box_.drawWireframe();
+    } else {
+      ofFill();
+      box_.draw();
+    }
   }
 
   ofPopStyle();

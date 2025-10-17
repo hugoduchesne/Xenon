@@ -51,8 +51,8 @@ public:
 private:
   scene::GroupManager& groupManager_;
   scene::SelectionManager& selectionManager_;
-  std::vector<scene::SceneObject*> objectsToGroup_;
-  scene::GroupNode* createdGroup_ = nullptr; ///< Groupe créé lors de execute()
+  std::vector<std::string> objectNames_; ///< Noms des objets à grouper (au lieu de pointeurs)
+  std::string groupName_;                ///< Nom du groupe créé
 };
 
 } // namespace editor

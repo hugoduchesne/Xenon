@@ -9,10 +9,10 @@
 #include "ViewportManager.h"
 #include "ofCamera.h"
 #include "ofColor.h"
+#include "ofLight.h"
 
 #include <array>
 #include <string>
-
 
 // Forward declarations
 namespace scene {
@@ -30,6 +30,10 @@ class UIManager;
 }
 
 namespace render {
+
+// Variable globale pour indiquer si l'éclairage est actuellement actif pendant le rendu
+// (utilisée par les primitives 3D pour choisir entre ofMaterial et ofSetColor)
+extern bool g_lightingActive;
 
 /**
  * @class Renderer
@@ -95,6 +99,22 @@ public:
   }
 
   /**
+   * @brief Active ou désactive l'éclairage de la scène
+   * @param enabled true pour activer, false pour désactiver
+   */
+  void setLightingEnabled(bool enabled) {
+    lightingEnabled_ = enabled;
+  }
+
+  /**
+   * @brief Vérifie si l'éclairage est activé
+   * @return true si l'éclairage est activé
+   */
+  bool isLightingEnabled() const {
+    return lightingEnabled_;
+  }
+
+  /**
    * @brief Dessine la grille 3D au sol (plan XY, Z=0)
    * @details Grille de 2000 unités, 40 divisions, avec axes colorés (R/G/B)
    */
@@ -115,6 +135,12 @@ private:
   std::array<scene::Camera*, 4> cameras_;
   int windowWidth_ = 1920;
   int windowHeight_ = 1080;
+
+  // Système d'éclairage
+  bool lightingEnabled_ = true;
+  ofLight keyLight_;  // Lumière principale (key light)
+  ofLight fillLight_; // Lumière de remplissage (fill light)
+  ofLight rimLight_;  // Lumière de contour (rim/back light)
 
   /**
    * @brief Rend un viewport individuel
@@ -140,6 +166,12 @@ private:
    * @param viewport Viewport dont dessiner la bordure
    */
   void drawViewportBorder(const Viewport& viewport);
+
+  /**
+   * @brief Initialise le système d'éclairage (3-point lighting)
+   * @details Configure key light, fill light et rim light
+   */
+  void setupLighting();
 
   void renderScene3D(ofCamera* camera,
                      scene::SceneManager& scene,

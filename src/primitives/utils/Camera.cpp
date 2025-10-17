@@ -132,8 +132,9 @@ glm::mat4 Camera::getOrthoProjectionMatrix(float aspectRatio) const {
 void Camera::lookAt(const glm::vec3& target) {
   target_ = target;
 
-  // Utiliser ofCamera::lookAt directement
-  ofCamera::lookAt(target);
+  // Utiliser ofCamera::lookAt avec vecteur up inversé
+  // Note: openFrameworks semble utiliser -Y comme up par défaut
+  ofCamera::lookAt(target, glm::vec3(0, -1, 0));
 
   // Synchroniser avec Object3D
   glm::quat q = ofCamera::getOrientationQuat();
@@ -167,6 +168,61 @@ void Camera::moveRight(float distance) {
 void Camera::moveUp(float distance) {
   glm::vec3 currentPos = getPosition3D();
   setPosition3D(currentPos + glm::vec3(0, distance, 0));
+}
+
+void Camera::focusOnBounds(const scene::Bounds3D& bounds, float padding) {
+  // Vérification : bounds valides
+  if (!bounds.isValid()) {
+    ofLogWarning("Camera::focusOnBounds") << "Bounds invalides, focus annulé";
+    return;
+  }
+
+  // 1. Calculer centre de la bounding box
+  glm::vec3 center = bounds.center();
+
+  // 2. Calculer rayon de la sphère englobante
+  float radius = glm::length(bounds.size()) / 2.0f;
+
+  // Si rayon trop petit (objet point), définir un minimum
+  if (radius < 0.1f) {
+    radius = 10.0f; // Défaut pour petits objets
+  }
+
+  // 3. Calculer direction depuis le nouveau centre vers la position actuelle
+  glm::vec3 currentPos = getPosition3D();
+  glm::vec3 toCamera = currentPos - center; // Du centre vers la caméra actuelle
+
+  glm::vec3 direction;
+  if (glm::length(toCamera) > 0.001f) {
+    // Normaliser la direction existante
+    direction = glm::normalize(toCamera);
+  } else {
+    // Si trop proche du centre, utiliser direction par défaut (vue diagonale)
+    direction = glm::normalize(glm::vec3(1.0f, 1.0f, 1.0f));
+  }
+
+  // 4. Calculer distance nécessaire pour encadrer
+  float distance;
+  if (type_ == CameraType::PERSPECTIVE) {
+    // Distance = radius / tan(FOV/2) * padding
+    float fovRadians = glm::radians(getFOV());
+    distance = radius / glm::tan(fovRadians / 2.0f) * padding;
+
+    // Clamp distance pour éviter near/far clip issues
+    distance = glm::clamp(distance, getNearClip() * 2.0f, getFarClip() * 0.8f);
+  } else {
+    // Orthographique : ajuster orthoSize
+    orthoSize_ = radius * 2.0f * padding;
+    distance = 500.0f; // Distance fixe pour ortho (n'affecte pas la vue)
+  }
+
+  // 5. Positionner caméra
+  glm::vec3 newPos = center + direction * distance;
+  setPosition3D(newPos);
+  lookAt(center);
+
+  ofLogNotice("Camera::focusOnBounds")
+      << "Focus sur bounds : center=" << center << ", radius=" << radius << ", distance=" << distance;
 }
 
 void Camera::begin(const ofRectangle& viewport) {

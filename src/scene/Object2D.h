@@ -4,8 +4,10 @@
 #include "ofColor.h"
 #include "ofEasyCam.h"
 #include "primitives/utils/Bounds2D.h"
+#include "render/Texture.h"
 
 #include <glm/glm.hpp>
+#include <memory>
 
 namespace scene {
 
@@ -107,6 +109,34 @@ public:
     filled_ = filled;
   }
 
+  // ========== Gestion des textures ==========
+
+  /**
+   * @brief Définit la texture de l'objet
+   * @param tex Shared pointer vers texture (nullptr pour retirer la texture)
+   * @post Si tex != nullptr, l'objet sera rendu avec la texture
+   * @post Si tex == nullptr, l'objet sera rendu avec fillColor_
+   */
+  void setTexture(std::shared_ptr<render::Texture> tex) {
+    texture_ = tex;
+  }
+
+  /**
+   * @brief Obtient la texture actuelle
+   * @return Shared pointer vers texture (peut être nullptr)
+   */
+  std::shared_ptr<render::Texture> getTexture() const {
+    return texture_;
+  }
+
+  /**
+   * @brief Teste si l'objet a une texture
+   * @return true si texture != nullptr, false sinon
+   */
+  bool hasTexture() const {
+    return texture_ != nullptr;
+  }
+
 protected:
   /**
    * @brief Applique la transformation 3D OpenGL (position, rotation, scale)
@@ -120,6 +150,13 @@ protected:
   ofColor strokeColor_ = ofColor(100, 100, 100, 255);
   float strokeWidth_ = 2.0f;
   bool filled_ = true;
+
+  /**
+   * @brief Texture partagée (peut être nullptr)
+   * @details Plusieurs objets peuvent partager la même texture (économie mémoire).
+   * Si nullptr, l'objet est rendu avec fillColor_ uniquement.
+   */
+  std::shared_ptr<render::Texture> texture_;
 };
 
 } // namespace scene

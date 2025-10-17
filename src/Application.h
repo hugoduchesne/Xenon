@@ -12,12 +12,15 @@
 #include "editor/History.h"
 #include "ofMain.h"
 #include "render/Renderer.h"
+#include "render/ResourceCache.h"
+#include "render/VariantManager.h"
 #include "scene/CameraManager.h"
 #include "scene/GroupManager.h"
 #include "scene/SceneFactory.h"
 #include "scene/SceneManager.h"
 #include "scene/SelectionManager.h"
 #include "tools/ToolManager.h"
+#include "ui/AssetPanel.h"
 #include "ui/UIManager.h"
 
 #include <vector>
@@ -61,7 +64,24 @@ public:
   void windowResized(int w, int h) override;
   void dragEvent(ofDragInfo dragInfo) override;
   void gotMessage(ofMessage msg) override;
+
   /** @} */
+
+  /**
+   * @brief Obtient le gestionnaire de variants
+   * @return Référence vers VariantManager
+   */
+  rendering::VariantManager& getVariantManager() {
+    return variantManager_;
+  }
+
+  /**
+   * @brief Obtient le cache de ressources
+   * @return Référence vers ResourceCache
+   */
+  render::ResourceCache& getResourceCache() {
+    return resourceCache_;
+  }
 
 private:
   // Systèmes principaux
@@ -78,6 +98,15 @@ private:
   // Caméras 3D (remplace ofEasyCam)
   scene::CameraManager cameraManager_;
   int activeViewportCameraIndex_ = 0; // Index de la caméra du viewport actif
+
+  // Variants visuels
+  rendering::VariantManager variantManager_;
+
+  // Ressources graphiques (textures, modèles 3D)
+  render::ResourceCache resourceCache_;
+
+  // UI - Panel Assets (possédé par Application, référencé par UIManager)
+  std::shared_ptr<ui::AssetPanel> assetPanel_;
 
   // Rendu
   render::Renderer renderer_;
@@ -103,6 +132,15 @@ private:
   void handlePrimarySelectAction(const core::InputAction& action, const glm::vec2& worldPos);
   void handleDeleteAction();
   void handleToolSelectionAction(const core::InputAction& action);
+
+  /**
+   * @brief Focus la caméra active sur la sélection actuelle
+   * @details Calcule la bounding box englobante de tous les objets sélectionnés
+   *          et ajuste la caméra pour les cadrer avec un padding de 20%.
+   * @post La caméra active cadre tous les objets sélectionnés
+   * @note Ne fait rien si aucun objet sélectionné
+   */
+  void focusOnSelection();
 
   // Utilitaires
   /**

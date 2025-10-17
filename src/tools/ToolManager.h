@@ -75,10 +75,9 @@ public:
    * @brief Définit la caméra utilisée par les outils
    * @param camera Pointeur vers ofCamera (non-null)
    * @note Accepte ofCamera pour compatibilité avec scene::Camera
+   * @post Tous les outils enregistrés reçoivent cette caméra
    */
-  void setCamera(ofCamera* camera) {
-    camera_ = camera;
-  }
+  void setCamera(ofCamera* camera);
 
   /**
    * @brief Obtient la caméra externe

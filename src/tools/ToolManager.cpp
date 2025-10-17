@@ -109,6 +109,15 @@ Tool* ToolManager::getTool(const std::string& toolName) const {
   return (it != tools_.end()) ? it->second.get() : nullptr;
 }
 
+void ToolManager::setCamera(ofCamera* camera) {
+  camera_ = camera;
+
+  // Propager la caméra à tous les outils enregistrés
+  for (auto& [name, tool] : tools_) {
+    tool->camera_ = camera;
+  }
+}
+
 void ToolManager::onMouseDown(glm::vec2 screenPos, glm::vec2 worldPos, const core::Modifiers& mods) {
   if (activeTool_) {
     activeTool_->onMouseDown(screenPos, worldPos, mods);
