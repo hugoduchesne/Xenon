@@ -13,6 +13,10 @@ namespace editor {
 class History;
 }
 
+namespace scene {
+class SceneManager;
+}
+
 namespace tools {
 
 /**
@@ -89,11 +93,13 @@ public:
 
   /**
    * @brief Appelé lors d'un drag souris (bouton maintenu)
+   * @param screenPos Position écran en pixels
    * @param worldPos Position monde projetée
-   * @param delta Déplacement depuis la dernière frame
+   * @param delta Déplacement depuis la dernière frame (monde)
    * @param mods Touches modificatrices
    */
-  virtual void onMouseDrag(glm::vec2 worldPos, glm::vec2 delta, const core::Modifiers& mods) = 0;
+  virtual void
+  onMouseDrag(glm::vec2 screenPos, glm::vec2 worldPos, glm::vec2 delta, const core::Modifiers& mods) = 0;
 
   /**
    * @brief Appelé lors de l'appui sur une touche clavier
@@ -150,11 +156,21 @@ public:
     history_ = history;
   }
 
+  /**
+   * @brief Définit le gestionnaire de scène
+   * @param sceneManager Pointeur vers SceneManager (peut être nullptr)
+   * @note Appelé par Application lors de l'enregistrement du tool
+   */
+  void setSceneManager(scene::SceneManager* sceneManager) {
+    sceneManager_ = sceneManager;
+  }
+
 protected:
   std::string name_;
   bool isActive_ = false;
-  const ofCamera* camera_ = nullptr;   ///< Caméra pour projection 3D→2D (optionnel)
-  editor::History* history_ = nullptr; ///< Historique pour undo/redo (optionnel)
+  const ofCamera* camera_ = nullptr;            ///< Caméra pour projection 3D→2D (optionnel)
+  editor::History* history_ = nullptr;          ///< Historique pour undo/redo (optionnel)
+  scene::SceneManager* sceneManager_ = nullptr; ///< Gestionnaire de scène (pour TransformCommand)
 
   friend class ToolManager;
 };

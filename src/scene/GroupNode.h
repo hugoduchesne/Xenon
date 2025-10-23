@@ -90,12 +90,27 @@ public:
   bool hitTest(glm::vec2 worldPoint) const;
 
   /**
+   * @brief Teste si un rayon 3D intersecte le groupe (meilleur pour picking 3D)
+   * @param rayOrigin Origine du rayon en coordonnées monde
+   * @param rayDir Direction du rayon (normalisée) en coordonnées monde
+   * @return true si le rayon intersecte la bounding box du groupe
+   * @note Utilise ray-box intersection pour un picking 3D précis
+   */
+  bool hitTestRay(const glm::vec3& rayOrigin, const glm::vec3& rayDir) const;
+
+  /**
    * @brief Teste si le groupe est vide
    * @return true si aucun enfant
    */
   bool isEmpty() const noexcept {
     return !hasChildren();
   }
+
+  /**
+   * @brief Dessine la bounding box 3D du groupe
+   * @param color Couleur de la bounding box
+   */
+  void drawBounds(const ofColor& color) const;
 };
 
 } // namespace scene

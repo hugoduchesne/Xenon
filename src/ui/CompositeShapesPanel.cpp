@@ -124,7 +124,8 @@ void CompositeShapesPanel::createAndGroup(const std::string& name,
 
   // 3. Grouper si l'option est activée
   if (autoGroupParam_ && objects.size() > 1) {
-    auto groupCmd = std::make_unique<editor::GroupCommand>(groupManager_, selectionManager_, objects);
+    auto groupCmd =
+        std::make_unique<editor::GroupCommand>(groupManager_, sceneManager_, selectionManager_, objects);
     history_.execute(std::move(groupCmd));
 
     ofLogNotice("CompositeShapesPanel")

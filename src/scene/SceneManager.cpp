@@ -1,6 +1,8 @@
 #include "SceneManager.h"
 
+#include "GroupNode.h"
 #include "Object2D.h"
+#include "Object3D.h"
 
 namespace scene {
 
@@ -208,27 +210,28 @@ int SceneManager::pickObject3D(glm::vec2 screenPoint,
       if (obj2D->hitTest3D(screenPoint, camera, viewport)) {
         return i;
       }
-    } else if (auto* obj3D = dynamic_cast<Object3D*>(obj)) {
-      // Pour les objets 3D, utiliser la logique classique
-      glm::vec3 objPos3D = obj3D->getPosition3D();
-
-      // Projeter le point écran sur le plan Z de l'objet (AVEC viewport)
+    } else if (auto* groupNode = dynamic_cast<GroupNode*>(obj)) {
+      // ✅ Pour les GroupNode, utiliser ray-box intersection 3D
       glm::vec3 nearPoint = camera.screenToWorld(glm::vec3(screenPoint.x, screenPoint.y, 0), viewport);
       glm::vec3 farPoint = camera.screenToWorld(glm::vec3(screenPoint.x, screenPoint.y, 1), viewport);
       glm::vec3 rayDir = glm::normalize(farPoint - nearPoint);
       glm::vec3 rayOrigin = nearPoint;
 
-      if (std::abs(rayDir.z) > 0.0001f) {
-        float t = (objPos3D.z - rayOrigin.z) / rayDir.z;
-        glm::vec3 intersection = rayOrigin + t * rayDir;
-        glm::vec2 worldPoint = glm::vec2(intersection.x, intersection.y);
+      if (groupNode->hitTestRay(rayOrigin, rayDir)) {
+        return i;
+      }
+    } else if (auto* obj3D = dynamic_cast<Object3D*>(obj)) {
+      // ✅ Pour les Object3D, utiliser ray-box intersection 3D
+      glm::vec3 nearPoint = camera.screenToWorld(glm::vec3(screenPoint.x, screenPoint.y, 0), viewport);
+      glm::vec3 farPoint = camera.screenToWorld(glm::vec3(screenPoint.x, screenPoint.y, 1), viewport);
+      glm::vec3 rayDir = glm::normalize(farPoint - nearPoint);
+      glm::vec3 rayOrigin = nearPoint;
 
-        if (obj->hitTest(worldPoint)) {
-          return i;
-        }
+      if (obj3D->hitTestRay(rayOrigin, rayDir)) {
+        return i;
       }
     } else {
-      // Autres types (GroupNode, etc.) - utiliser projection sur plan Z=0 (AVEC viewport)
+      // Autres types - utiliser projection sur plan Z=0 (AVEC viewport)
       glm::vec3 nearPoint = camera.screenToWorld(glm::vec3(screenPoint.x, screenPoint.y, 0), viewport);
       glm::vec3 farPoint = camera.screenToWorld(glm::vec3(screenPoint.x, screenPoint.y, 1), viewport);
       glm::vec3 rayDir = glm::normalize(farPoint - nearPoint);

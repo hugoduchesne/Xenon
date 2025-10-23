@@ -65,6 +65,33 @@ bool Object3D::hitTest(glm::vec2 worldPoint) const {
          && worldPoint.y <= max2D.y;
 }
 
+bool Object3D::hitTestRay(const glm::vec3& rayOrigin, const glm::vec3& rayDir) const {
+  if (!visible_)
+    return false;
+
+  // Obtenir la bounding box en espace monde
+  scene::Bounds3D worldBounds = boundsWorld();
+
+  if (!worldBounds.isValid()) {
+    return false;
+  }
+
+  // Ray-Box intersection (algorithme slab method)
+  // Source: https://tavianator.com/2011/ray_box.html
+  glm::vec3 invDir = glm::vec3(1.0f) / rayDir;
+  glm::vec3 tMin = (worldBounds.min - rayOrigin) * invDir;
+  glm::vec3 tMax = (worldBounds.max - rayOrigin) * invDir;
+
+  glm::vec3 t1 = glm::min(tMin, tMax);
+  glm::vec3 t2 = glm::max(tMin, tMax);
+
+  float tNear = glm::max(glm::max(t1.x, t1.y), t1.z);
+  float tFar = glm::min(glm::min(t2.x, t2.y), t2.z);
+
+  // Intersection si tNear <= tFar et tFar >= 0
+  return tNear <= tFar && tFar >= 0.0f;
+}
+
 glm::mat4 Object3D::getTransformMatrix() const {
   // Délègue à SceneNode (qui calcule déjà la matrice locale)
   return getWorldTransform();

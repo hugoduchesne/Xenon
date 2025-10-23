@@ -171,7 +171,13 @@ void InputManager::processKeyboardInput(bool uiWantsKeyboard) {
         action = Action::ActivateScaleTool;
         break;
       case 'g':
-        action = Action::GroupSelectedObjects;
+      case 'G': // ✅ Shift+G envoie 'G' majuscule
+        // Shift+G = Ungroup, G seul = Group
+        if (mods.shift) {
+          action = Action::UngroupSelectedObjects;
+        } else {
+          action = Action::GroupSelectedObjects;
+        }
         break;
       case 'f':
         action = Action::Focus;

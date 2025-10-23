@@ -4,8 +4,14 @@
 #include "scene/SceneObject.h"
 
 #include <glm/glm.hpp>
+#include <string>
 #include <unordered_map>
 #include <vector>
+
+// Forward declaration
+namespace scene {
+class SceneManager;
+}
 
 namespace editor {
 
@@ -52,6 +58,7 @@ public:
   /**
    * @brief Construit une commande de transformation
    * @param type Type de transformation (Move/Rotate/Scale)
+   * @param sceneManager Gestionnaire de scène (pour retrouver les objets)
    * @param objects Liste des objets à transformer
    * @param delta Delta de transformation à appliquer
    *
@@ -61,12 +68,14 @@ public:
    * @deprecated Utiliser le constructeur avec initialStates explicites
    */
   TransformCommand(TransformType type,
+                   scene::SceneManager& sceneManager,
                    const std::vector<scene::SceneObject*>& objects,
                    const glm::vec3& delta);
 
   /**
    * @brief Construit une commande de transformation avec états initiaux explicites
    * @param type Type de transformation (Move/Rotate/Scale)
+   * @param sceneManager Gestionnaire de scène (pour retrouver les objets)
    * @param objects Liste des objets à transformer
    * @param initialStates États initiaux de chaque objet AVANT transformation
    * @param delta Delta de transformation à appliquer
@@ -78,6 +87,7 @@ public:
    * @note Utilisé par les Tools qui appliquent les transformations pendant le drag
    */
   TransformCommand(TransformType type,
+                   scene::SceneManager& sceneManager,
                    const std::vector<scene::SceneObject*>& objects,
                    const std::unordered_map<scene::SceneObject*, glm::vec3>& initialStates,
                    const glm::vec3& delta);
@@ -89,11 +99,12 @@ public:
 
 private:
   TransformType type_;
-  std::vector<scene::SceneObject*> objects_;
+  scene::SceneManager& sceneManager_;    // ✅ Pour retrouver les objets par nom
+  std::vector<std::string> objectNames_; // ✅ Noms au lieu de pointeurs bruts
   glm::vec3 delta_;
 
-  // États initiaux sauvegardés
-  std::unordered_map<scene::SceneObject*, glm::vec3> initialStates_;
+  // États initiaux sauvegardés (par nom d'objet au lieu de pointeur)
+  std::unordered_map<std::string, glm::vec3> initialStates_;
 
   // Helpers
   glm::vec3 getObjectState(scene::SceneObject* obj) const;

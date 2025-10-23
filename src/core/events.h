@@ -82,19 +82,20 @@ constexpr NodeId kInvalidNodeId = static_cast<NodeId>(-1);
  * Utile pour manipuler des objets tournés de manière intuitive.
  */
 enum class Action {
-  PrimaryAction,         ///< Clic gauche (sélection, manipulation gizmo)
-  SecondaryAction,       ///< Clic droit (menu contextuel, orbite caméra)
-  ActivateSelectTool,    ///< Touche 'S' → activer l'outil de sélection
-  ActivateTranslateTool, ///< Touche 'W' → activer l'outil de translation
-  ActivateRotateTool,    ///< Touche 'E' → activer l'outil de rotation
-  ActivateScaleTool,     ///< Touche 'R' → activer l'outil d'échelle
-  Delete,                ///< Suppr/Backspace → supprimer sélection
-  GroupSelectedObjects,  ///< Touche 'G' → grouper les objets sélectionnés
-  Duplicate,             ///< Ctrl+D / Cmd+D → dupliquer sélection (FUTURE: pas implémenté)
-  Undo,                  ///< Ctrl+Z / Cmd+Z → annuler dernière action (FUTURE: pas implémenté)
-  Redo,                  ///< Ctrl+Shift+Z ou Ctrl+Y → refaire dernière action (FUTURE: pas implémenté)
-  Focus,                 ///< Touche 'F' → cadrer caméra sur sélection (FUTURE: pas implémenté)
-  ToggleGizmoSpace       ///< Touche 'X' → basculer Local/Monde (FUTURE: pas implémenté, voir ci-dessous)
+  PrimaryAction,          ///< Clic gauche (sélection, manipulation gizmo)
+  SecondaryAction,        ///< Clic droit (menu contextuel, orbite caméra)
+  ActivateSelectTool,     ///< Touche 'S' → activer l'outil de sélection
+  ActivateTranslateTool,  ///< Touche 'W' → activer l'outil de translation
+  ActivateRotateTool,     ///< Touche 'E' → activer l'outil de rotation
+  ActivateScaleTool,      ///< Touche 'R' → activer l'outil d'échelle
+  Delete,                 ///< Suppr/Backspace → supprimer sélection
+  GroupSelectedObjects,   ///< Touche 'G' → grouper les objets sélectionnés
+  UngroupSelectedObjects, ///< Touche 'Shift+G' → dégrouper le groupe sélectionné
+  Duplicate,              ///< Ctrl+D / Cmd+D → dupliquer sélection (FUTURE: pas implémenté)
+  Undo,                   ///< Ctrl+Z / Cmd+Z → annuler dernière action (FUTURE: pas implémenté)
+  Redo,                   ///< Ctrl+Shift+Z ou Ctrl+Y → refaire dernière action (FUTURE: pas implémenté)
+  Focus,                  ///< Touche 'F' → cadrer caméra sur sélection (FUTURE: pas implémenté)
+  ToggleGizmoSpace        ///< Touche 'X' → basculer Local/Monde (FUTURE: pas implémenté, voir ci-dessous)
 };
 
 /**

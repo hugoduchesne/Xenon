@@ -120,6 +120,14 @@ public:
   }
 
   /**
+   * @brief Vérifie si le pan est actuellement actif
+   * @return true si le bouton milieu est pressé et le pan en cours
+   */
+  bool isPanning() const {
+    return activeButton_ == 1; // Bouton milieu
+  }
+
+  /**
    * @brief Événement clic souris
    * @param x Position X écran
    * @param y Position Y écran

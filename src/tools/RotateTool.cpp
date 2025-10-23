@@ -41,7 +41,7 @@ void RotateTool::onMouseUp(glm::vec2 worldPos, const core::Modifiers& mods) {
   isRotating_ = false;
 
   // Créer commande undo/redo si History disponible
-  if (history_ && !initialRotations_.empty()) {
+  if (history_ && sceneManager_ && !initialRotations_.empty()) {
     // Calculer le delta total (rotation finale - rotation initiale)
     auto firstObj = selectionMgr_.getSelection().begin();
     if (firstObj != selectionMgr_.getSelection().end()) {
@@ -58,7 +58,7 @@ void RotateTool::onMouseUp(glm::vec2 worldPos, const core::Modifiers& mods) {
 
         // Enregistrer la commande avec états initiaux explicites
         auto cmd = std::make_unique<editor::TransformCommand>(
-            editor::TransformType::Rotate, objects, initialRotations_, delta);
+            editor::TransformType::Rotate, *sceneManager_, objects, initialRotations_, delta);
         history_->record(std::move(cmd));
       }
     }
@@ -67,7 +67,10 @@ void RotateTool::onMouseUp(glm::vec2 worldPos, const core::Modifiers& mods) {
   initialRotations_.clear();
 }
 
-void RotateTool::onMouseDrag(glm::vec2 worldPos, glm::vec2 delta, const core::Modifiers& mods) {
+void RotateTool::onMouseDrag(glm::vec2 screenPos,
+                             glm::vec2 worldPos,
+                             glm::vec2 delta,
+                             const core::Modifiers& mods) {
   if (!isRotating_)
     return;
 

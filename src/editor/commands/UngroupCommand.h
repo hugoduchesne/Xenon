@@ -55,9 +55,9 @@ private:
   scene::GroupManager& groupManager_;
   scene::SceneManager& sceneManager_;
   scene::SelectionManager& selectionManager_;
-  scene::GroupNode* group_;                           ///< Groupe à dissoudre
-  std::vector<scene::SceneObject*> extractedObjects_; ///< Objets extraits lors de execute()
-  std::string groupName_;                             ///< Nom du groupe original
+  scene::GroupNode* group_;                       ///< Groupe à dissoudre
+  std::vector<std::string> extractedObjectNames_; ///< NOMS des objets extraits (pas pointeurs!)
+  std::string groupName_;                         ///< Nom du groupe original
 };
 
 } // namespace editor

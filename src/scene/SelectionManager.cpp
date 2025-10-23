@@ -1,5 +1,6 @@
 #include "SelectionManager.h"
 
+#include "GroupNode.h"
 #include "Object2D.h"
 #include "Object3D.h"
 #include "ofGraphics.h"
@@ -100,7 +101,10 @@ void SelectionManager::draw() const {
 void SelectionManager::draw3D(const ofCamera& camera) const {
   // Dessiner les indicateurs de sélection pour chaque objet avec projection 3D
   for (auto* obj : selection_) {
-    if (auto* obj2D = dynamic_cast<Object2D*>(obj)) {
+    // ✅ Gérer GroupNode en priorité (avant Object2D/Object3D)
+    if (auto* groupNode = dynamic_cast<GroupNode*>(obj)) {
+      groupNode->drawBounds(ofColor::cyan);
+    } else if (auto* obj2D = dynamic_cast<Object2D*>(obj)) {
       obj2D->drawBounds3D(camera, ofColor::cyan);
     } else if (auto* obj3D = dynamic_cast<Object3D*>(obj)) {
       obj3D->drawBounds(ofColor::cyan);

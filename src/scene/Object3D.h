@@ -19,6 +19,15 @@ public:
   void draw() const override;
   bool hitTest(glm::vec2 worldPoint) const override;
 
+  /**
+   * @brief Teste si un rayon 3D intersecte l'objet (meilleur pour picking 3D)
+   * @param rayOrigin Origine du rayon en coordonnées monde
+   * @param rayDir Direction du rayon (normalisée) en coordonnées monde
+   * @return true si le rayon intersecte la bounding box de l'objet
+   * @note Utilise ray-box intersection pour un picking 3D précis
+   */
+  virtual bool hitTestRay(const glm::vec3& rayOrigin, const glm::vec3& rayDir) const;
+
   // Les méthodes 2D (getPosition/setPosition etc.) sont héritées de SceneObject
 
   // Propriétés 3D (délègue à SceneNode)

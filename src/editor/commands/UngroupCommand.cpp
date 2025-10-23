@@ -38,17 +38,20 @@ void UngroupCommand::execute() {
     return;
   }
 
-  // Sauvegarder les enfants avant le dégroupement
-  extractedObjects_.clear();
+  // ✅ CORRECTION : Sauvegarder les NOMS des enfants avant le dégroupement (pas les pointeurs)
+  extractedObjectNames_.clear();
 
   // Dégrouper via GroupManager
   bool success = groupManager_.ungroupObjects(group_);
 
   if (success) {
-    // Récupérer les objets qui ont été sélectionnés par ungroupObjects
+    // Récupérer les NOMS des objets qui ont été sélectionnés par ungroupObjects
     auto selection = selectionManager_.getSelection();
-    extractedObjects_.assign(selection.begin(), selection.end());
-    ofLogVerbose("UngroupCommand") << "Groupe dissout : " << extractedObjects_.size() << " objets extraits";
+    for (auto* obj : selection) {
+      extractedObjectNames_.push_back(obj->getName());
+    }
+    ofLogVerbose("UngroupCommand") << "Groupe dissout : " << extractedObjectNames_.size()
+                                   << " objets extraits";
     group_ = nullptr; // Le groupe n'existe plus
   } else {
     ofLogError("UngroupCommand") << "Échec du dégroupement";
@@ -56,26 +59,31 @@ void UngroupCommand::execute() {
 }
 
 void UngroupCommand::undo() {
-  if (extractedObjects_.empty()) {
+  if (extractedObjectNames_.empty()) {
     ofLogWarning("UngroupCommand") << "Impossible d'annuler : aucun objet à regrouper";
     return;
   }
 
-  // Vérifier que les objets extraits sont toujours valides
-  // (ils peuvent avoir été supprimés entre temps)
+  // ✅ CORRECTION : Retrouver les objets par leurs NOMS (pas pointeurs!)
   std::vector<scene::SceneObject*> validObjects;
-  for (auto* obj : extractedObjects_) {
-    // Note: On ne peut pas vraiment vérifier si le pointeur est valide
-    // On fait confiance au fait qu'on n'a pas supprimé les objets
-    validObjects.push_back(obj);
+  const auto& allObjects = sceneManager_.getObjects(); // Référence, pas copie!
+
+  for (const auto& name : extractedObjectNames_) {
+    // Chercher l'objet par son nom
+    for (const auto& objPtr : allObjects) {
+      if (objPtr->getName() == name) {
+        validObjects.push_back(objPtr.get());
+        break;
+      }
+    }
   }
 
   if (validObjects.empty()) {
-    ofLogWarning("UngroupCommand") << "Aucun objet valide à regrouper";
+    ofLogWarning("UngroupCommand") << "Aucun objet valide à regrouper (objets supprimés?)";
     return;
   }
 
-  // Sélectionner les objets extraits
+  // Sélectionner les objets retrouvés
   selectionManager_.clearSelection();
   for (auto* obj : validObjects) {
     selectionManager_.select(obj, true);
@@ -86,8 +94,7 @@ void UngroupCommand::undo() {
 
   if (group_) {
     ofLogVerbose("UngroupCommand") << "Groupe recréé : " << group_->getName();
-    // NE PAS clear extractedObjects_ pour permettre un redo ultérieur
-    // extractedObjects_.clear();
+    // NE PAS clear extractedObjectNames_ pour permettre un redo ultérieur
   } else {
     ofLogError("UngroupCommand") << "Échec de la recréation du groupe";
   }

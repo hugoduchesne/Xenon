@@ -33,7 +33,7 @@ void TranslateTool::onMouseDown(glm::vec2 screenPos, glm::vec2 worldPos, const c
 
   if (activeAxis_ != GizmoType::None) {
     isDragging_ = true;
-    dragStart_ = worldPos;
+    dragStartScreen_ = screenPos; // ✅ Stocker la position écran (pas monde)
 
     // Calculer la direction 2D projetée de l'axe sélectionné
     if (camera_) {
@@ -87,7 +87,7 @@ void TranslateTool::onMouseUp(glm::vec2 worldPos, const core::Modifiers& mods) {
   isDragging_ = false;
 
   // Créer commande undo/redo si History disponible
-  if (history_ && !initialPositions3D_.empty()) {
+  if (history_ && sceneManager_ && !initialPositions3D_.empty()) {
     // Calculer le delta total (position finale - position initiale)
     // On prend la première pour représenter le mouvement
     auto firstObj = selectionMgr_.getSelection().begin();
@@ -103,9 +103,9 @@ void TranslateTool::onMouseUp(glm::vec2 worldPos, const core::Modifiers& mods) {
           objects.push_back(o);
         }
 
-        // Enregistrer la commande avec états initiaux explicites
+        // ✅ Enregistrer la commande avec sceneManager_ pour éviter crash undo/redo
         auto cmd = std::make_unique<editor::TransformCommand>(
-            editor::TransformType::Move, objects, initialPositions3D_, delta);
+            editor::TransformType::Move, *sceneManager_, objects, initialPositions3D_, delta);
         history_->record(std::move(cmd));
       }
     }
@@ -115,14 +115,18 @@ void TranslateTool::onMouseUp(glm::vec2 worldPos, const core::Modifiers& mods) {
   initialPositions3D_.clear();
 }
 
-void TranslateTool::onMouseDrag(glm::vec2 worldPos, glm::vec2 delta, const core::Modifiers& mods) {
+void TranslateTool::onMouseDrag(glm::vec2 screenPos,
+                                glm::vec2 worldPos,
+                                glm::vec2 delta,
+                                const core::Modifiers& mods) {
   if (!isDragging_) {
     // Ceci ne devrait JAMAIS être appelé si isDragging_ est false
     return;
   }
 
-  glm::vec2 totalDelta = worldPos - dragStart_;
-  applyTranslation(totalDelta);
+  // ✅ CORRECTION : Utiliser le delta en coordonnées ÉCRAN pour les axes 3D
+  glm::vec2 screenDelta = screenPos - dragStartScreen_;
+  applyTranslation(screenDelta);
 }
 
 void TranslateTool::draw() {
@@ -147,7 +151,7 @@ void TranslateTool::saveInitialPositions() {
   }
 }
 
-void TranslateTool::applyTranslation(glm::vec2 delta) {
+void TranslateTool::applyTranslation(glm::vec2 screenDelta) {
   glm::vec3 translationDelta(0.0f);
 
   // Déterminer le delta selon l'axe sélectionné
@@ -155,15 +159,30 @@ void TranslateTool::applyTranslation(glm::vec2 delta) {
   case GizmoType::TranslateX:
   case GizmoType::TranslateY:
   case GizmoType::TranslateZ:
-    // Pour les axes 3D, projeter le delta 2D sur la direction de l'axe projeté
+    // Pour les axes 3D, projeter le delta écran sur la direction de l'axe projeté
     {
-      float projectedDistance = glm::dot(delta, axisDirection2D_);
+      // ✅ CORRECTION : Utiliser le delta ÉCRAN (en pixels)
+      // Le produit scalaire donne la distance le long de l'axe projeté
+      float projectedDistance = glm::dot(screenDelta, axisDirection2D_);
 
-      // CORRECTION : Inverser le signe pour Y et Z
-      // (la projection 2D→3D a un signe opposé pour ces axes selon la vue caméra)
-      if (activeAxis_ == GizmoType::TranslateY || activeAxis_ == GizmoType::TranslateZ) {
-        projectedDistance = -projectedDistance;
+      // ✅ Calculer le facteur d'échelle basé sur la distance caméra-objet
+      // Plus l'objet est loin, plus le mouvement doit être grand pour le même delta écran
+      float scaleFactor = 1.0f;
+
+      if (camera_ && !initialPositions3D_.empty()) {
+        // Calculer le centre de la sélection
+        glm::vec3 center = getSelectionCenter3D(selectionMgr_);
+
+        // Calculer la distance entre la caméra et le centre
+        glm::vec3 camPos = camera_->getPosition();
+        float distanceToCamera = glm::length(center - camPos);
+
+        // ✅ CORRECTION : Réduire l'intensité de la translation (divisé par 3)
+        // Calibré pour que 300 pixels = distance unités monde
+        scaleFactor = distanceToCamera / 300.0f;
       }
+
+      projectedDistance *= scaleFactor;
 
       // Appliquer le mouvement sur le bon axe en monde
       switch (activeAxis_) {
@@ -183,8 +202,8 @@ void TranslateTool::applyTranslation(glm::vec2 delta) {
     }
     break;
   default:
-    // Si aucun axe spécifique, mouvement libre en X et Y
-    translationDelta = glm::vec3(delta.x, delta.y, 0.0f);
+    // Si aucun axe spécifique, mouvement libre en X et Y (coordonnées monde)
+    translationDelta = glm::vec3(screenDelta.x, screenDelta.y, 0.0f);
     break;
   }
 

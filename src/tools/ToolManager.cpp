@@ -136,9 +136,12 @@ void ToolManager::onMouseUp(glm::vec2 worldPos, const core::Modifiers& mods) {
   }
 }
 
-void ToolManager::onMouseDrag(glm::vec2 worldPos, glm::vec2 delta, const core::Modifiers& mods) {
+void ToolManager::onMouseDrag(glm::vec2 screenPos,
+                              glm::vec2 worldPos,
+                              glm::vec2 delta,
+                              const core::Modifiers& mods) {
   if (activeTool_) {
-    activeTool_->onMouseDrag(worldPos, delta, mods);
+    activeTool_->onMouseDrag(screenPos, worldPos, delta, mods);
   }
 }
 

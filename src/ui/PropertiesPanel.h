@@ -11,6 +11,10 @@
 
 #include <functional>
 
+namespace scene {
+class SceneManager;
+}
+
 namespace tools {
 class ToolManager;
 }
@@ -89,6 +93,12 @@ public:
   void setVariantManager(rendering::VariantManager* variantManager);
 
   /**
+   * @brief Définit le gestionnaire de scène
+   * @param sceneManager Pointeur vers SceneManager (non-null)
+   */
+  void setSceneManager(scene::SceneManager* sceneManager);
+
+  /**
    * @brief Met à jour les sliders selon le type d'objet sélectionné
    * @complexity O(1) - simple affectation de valeurs
    */
@@ -112,6 +122,7 @@ public:
 
 private:
   scene::SelectionManager* selectionManager_;
+  scene::SceneManager* sceneManager_ = nullptr;
   tools::ToolManager* toolManager_;
   editor::History* history_ = nullptr;
   rendering::VariantManager* variantManager_ = nullptr;

@@ -155,6 +155,10 @@ void PropertiesPanel::setHistory(editor::History* history) {
   history_ = history;
 }
 
+void PropertiesPanel::setSceneManager(scene::SceneManager* sceneManager) {
+  sceneManager_ = sceneManager;
+}
+
 void PropertiesPanel::setVariantManager(rendering::VariantManager* variantManager) {
   variantManager_ = variantManager;
 }
@@ -734,7 +738,8 @@ void PropertiesPanel::handlePendingSliderCommand() {
     // Attendre que la souris soit relâchée
     if (wasMousePressed_ && !isMousePressed) {
       // Fin du drag ! Enregistrer la commande
-      if (history_ && currentObject_ && pendingSliderTransform_ != SliderTransformType::None) {
+      if (history_ && sceneManager_ && currentObject_
+          && pendingSliderTransform_ != SliderTransformType::None) {
         // Calculer le delta
         glm::vec3 delta(0.0f);
         glm::vec3 initialState(0.0f);
@@ -808,7 +813,9 @@ void PropertiesPanel::handlePendingSliderCommand() {
           std::unordered_map<scene::SceneObject*, glm::vec3> initialStates;
           initialStates[currentObject_] = initialState;
 
-          auto cmd = std::make_unique<editor::TransformCommand>(transformType, objects, initialStates, delta);
+          // ✅ Ajouter sceneManager_ pour éviter crash undo/redo
+          auto cmd = std::make_unique<editor::TransformCommand>(
+              transformType, *sceneManager_, objects, initialStates, delta);
           history_->record(std::move(cmd));
         }
       }

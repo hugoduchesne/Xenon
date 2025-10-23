@@ -22,7 +22,8 @@ public:
   void onMouseDown(glm::vec2 screenPos, glm::vec2 worldPos, const core::Modifiers& mods) override;
   void onMouseMove(glm::vec2 worldPos, const core::Modifiers& mods) override;
   void onMouseUp(glm::vec2 worldPos, const core::Modifiers& mods) override;
-  void onMouseDrag(glm::vec2 worldPos, glm::vec2 delta, const core::Modifiers& mods) override;
+  void
+  onMouseDrag(glm::vec2 screenPos, glm::vec2 worldPos, glm::vec2 delta, const core::Modifiers& mods) override;
 
   void draw() override;
 
@@ -42,9 +43,10 @@ private:
 
   bool isScaling_ = false;
   glm::vec2 scaleCenter_;        // Centre de mise à l'échelle
-  glm::vec2 dragStart_;          // Position de départ du drag
+  glm::vec2 dragStartScreen_;    // Position écran de départ du drag
   float initialDistance_ = 1.0f; // Distance initiale du drag
   GizmoType activeAxis_ = GizmoType::None;
+  glm::vec2 axisDirection2D_; // Direction 2D projetée de l'axe actif
 
   // Sauvegarder les échelles initiales (2D et 3D séparément)
   std::unordered_map<scene::SceneObject*, glm::vec2> initialScales2D_;

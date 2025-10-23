@@ -3,6 +3,7 @@
 #include "ToolHelpers.h"
 #include "editor/History.h"
 #include "editor/commands/TransformCommand.h"
+#include "ofAppRunner.h"
 #include "ofGraphics.h"
 #include "scene/Object3D.h"
 
@@ -23,11 +24,44 @@ void ScaleTool::onMouseDown(glm::vec2 screenPos, glm::vec2 worldPos, const core:
   if (activeAxis_ == GizmoType::ScaleX || activeAxis_ == GizmoType::ScaleY
       || activeAxis_ == GizmoType::ScaleZ) {
     isScaling_ = true;
-    dragStart_ = worldPos;
+    dragStartScreen_ = screenPos; // Stocker la position écran
     scaleCenter_ = glm::vec2(center.x, center.y);
     initialDistance_ = glm::length(worldPos - scaleCenter_);
     if (initialDistance_ < 1.0f)
       initialDistance_ = 1.0f;
+
+    // ✅ Calculer la direction 2D projetée de l'axe sélectionné (comme TranslateTool)
+    if (camera_) {
+      glm::vec3 center2D = camera_->worldToScreen(center);
+      glm::vec3 axisEnd3D;
+
+      switch (activeAxis_) {
+      case GizmoType::ScaleX:
+        axisEnd3D = center + glm::vec3(50.0f, 0.0f, 0.0f);
+        break;
+      case GizmoType::ScaleY:
+        axisEnd3D = center + glm::vec3(0.0f, 50.0f, 0.0f);
+        break;
+      case GizmoType::ScaleZ:
+        axisEnd3D = center + glm::vec3(0.0f, 0.0f, 50.0f);
+        break;
+      default:
+        axisEnd3D = center;
+        break;
+      }
+
+      glm::vec3 axisEnd2D = camera_->worldToScreen(axisEnd3D);
+
+      // Convertir en top-down (OF coords)
+      float h = ofGetHeight();
+      center2D.y = h - center2D.y;
+      axisEnd2D.y = h - axisEnd2D.y;
+
+      axisDirection2D_ = glm::normalize(glm::vec2(axisEnd2D.x - center2D.x, axisEnd2D.y - center2D.y));
+    } else {
+      axisDirection2D_ = glm::vec2(1.0f, 0.0f);
+    }
+
     saveInitialScales();
   }
 }
@@ -43,7 +77,7 @@ void ScaleTool::onMouseUp(glm::vec2 worldPos, const core::Modifiers& mods) {
   isScaling_ = false;
 
   // Créer commande undo/redo si History disponible
-  if (history_ && !initialScales3D_.empty()) {
+  if (history_ && sceneManager_ && !initialScales3D_.empty()) {
     // Calculer le facteur de scale (scale finale / scale initiale)
     auto firstObj = selectionMgr_.getSelection().begin();
     if (firstObj != selectionMgr_.getSelection().end()) {
@@ -59,9 +93,9 @@ void ScaleTool::onMouseUp(glm::vec2 worldPos, const core::Modifiers& mods) {
           objects.push_back(o);
         }
 
-        // Enregistrer la commande avec états initiaux explicites
+        // ✅ Enregistrer la commande avec sceneManager_ pour éviter crash undo/redo
         auto cmd = std::make_unique<editor::TransformCommand>(
-            editor::TransformType::Scale, objects, initialScales3D_, delta);
+            editor::TransformType::Scale, *sceneManager_, objects, initialScales3D_, delta);
         history_->record(std::move(cmd));
       }
     }
@@ -71,21 +105,27 @@ void ScaleTool::onMouseUp(glm::vec2 worldPos, const core::Modifiers& mods) {
   initialScales3D_.clear();
 }
 
-void ScaleTool::onMouseDrag(glm::vec2 worldPos, glm::vec2 delta, const core::Modifiers& mods) {
+void ScaleTool::onMouseDrag(glm::vec2 screenPos,
+                            glm::vec2 worldPos,
+                            glm::vec2 delta,
+                            const core::Modifiers& mods) {
   if (!isScaling_)
     return;
 
-  // Calculer la distance actuelle
-  float currentDistance = glm::length(worldPos - scaleCenter_);
+  // ✅ CORRECTION : Projeter le delta écran sur l'axe sélectionné (pas distance 2D)
+  glm::vec2 screenDelta = screenPos - dragStartScreen_;
 
-  // Calculer le facteur de mise à l'échelle
-  float scaleFactor = currentDistance / initialDistance_;
+  // Projeter sur la direction de l'axe
+  float projectedDelta = glm::dot(screenDelta, axisDirection2D_);
+
+  // Convertir en facteur de scale (sensibilité ajustée)
+  float scaleFactor = 1.0f + (projectedDelta / 200.0f); // 200 pixels = 2x scale
 
   // Limiter le facteur de mise à l'échelle
   scaleFactor = std::max(0.1f, std::min(scaleFactor, 10.0f));
 
-  // Appliquer la mise à l'échelle (uniforme par défaut, non-uniforme avec Shift)
-  applyScale(scaleFactor, !mods.shift);
+  // Appliquer la mise à l'échelle uniquement sur l'axe sélectionné
+  applyScale(scaleFactor, false); // false = non-uniforme (1 axe)
 }
 
 void ScaleTool::draw() {

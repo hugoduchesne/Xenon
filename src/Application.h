@@ -130,6 +130,10 @@ private:
   // Couleur de fond
   ofColor backgroundColor_ = ofColor(50);
 
+  // Curseur pour le pan (cache)
+  void* handCursor_ = nullptr; ///< Curseur GLFW "main" pour le pan
+  bool isPanning_ = false;     ///< true si on est en train de panner
+
   // Configuration
   void setupTools();
   void setupEventHandlers();

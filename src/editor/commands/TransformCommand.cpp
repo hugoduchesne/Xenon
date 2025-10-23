@@ -1,31 +1,59 @@
 #include "TransformCommand.h"
 
 #include "ofLog.h"
+#include "scene/SceneManager.h"
 
 namespace editor {
 
 TransformCommand::TransformCommand(TransformType type,
+                                   scene::SceneManager& sceneManager,
                                    const std::vector<scene::SceneObject*>& objects,
                                    const glm::vec3& delta)
-    : type_(type), objects_(objects), delta_(delta) {
-  // Sauvegarder l'état initial de chaque objet (depuis état actuel - DEPRECATED)
-  for (auto* obj : objects_) {
-    initialStates_[obj] = getObjectState(obj);
+    : type_(type), sceneManager_(sceneManager), delta_(delta) {
+  // ✅ Sauvegarder les NOMS des objets et leurs états initiaux
+  for (auto* obj : objects) {
+    objectNames_.push_back(obj->getName());
+    initialStates_[obj->getName()] = getObjectState(obj);
   }
 }
 
 TransformCommand::TransformCommand(TransformType type,
+                                   scene::SceneManager& sceneManager,
                                    const std::vector<scene::SceneObject*>& objects,
                                    const std::unordered_map<scene::SceneObject*, glm::vec3>& initialStates,
                                    const glm::vec3& delta)
-    : type_(type), objects_(objects), initialStates_(initialStates), delta_(delta) {
-  // États initiaux déjà fournis explicitement
+    : type_(type), sceneManager_(sceneManager), delta_(delta) {
+  // ✅ Convertir les états initiaux (pointeurs → noms)
+  for (auto* obj : objects) {
+    objectNames_.push_back(obj->getName());
+    auto it = initialStates.find(obj);
+    if (it != initialStates.end()) {
+      initialStates_[obj->getName()] = it->second;
+    }
+  }
 }
 
 void TransformCommand::execute() {
-  // Appliquer le delta à chaque objet depuis son état initial
-  for (auto* obj : objects_) {
-    auto it = initialStates_.find(obj);
+  // ✅ Retrouver les objets par leurs NOMS depuis SceneManager
+  const auto& allObjects = sceneManager_.getObjects();
+
+  for (const auto& objName : objectNames_) {
+    // Chercher l'objet par son nom
+    scene::SceneObject* obj = nullptr;
+    for (const auto& objPtr : allObjects) {
+      if (objPtr->getName() == objName) {
+        obj = objPtr.get();
+        break;
+      }
+    }
+
+    if (!obj) {
+      ofLogWarning("TransformCommand") << "Objet introuvable : " << objName;
+      continue;
+    }
+
+    // Appliquer le delta depuis l'état initial
+    auto it = initialStates_.find(objName);
     if (it != initialStates_.end()) {
       glm::vec3 newState = it->second + delta_;
       setObjectState(obj, newState);
@@ -34,9 +62,26 @@ void TransformCommand::execute() {
 }
 
 void TransformCommand::undo() {
-  // Restaurer l'état initial de chaque objet
-  for (auto* obj : objects_) {
-    auto it = initialStates_.find(obj);
+  // ✅ Retrouver les objets par leurs NOMS depuis SceneManager
+  const auto& allObjects = sceneManager_.getObjects();
+
+  for (const auto& objName : objectNames_) {
+    // Chercher l'objet par son nom
+    scene::SceneObject* obj = nullptr;
+    for (const auto& objPtr : allObjects) {
+      if (objPtr->getName() == objName) {
+        obj = objPtr.get();
+        break;
+      }
+    }
+
+    if (!obj) {
+      ofLogWarning("TransformCommand") << "Objet introuvable : " << objName;
+      continue;
+    }
+
+    // Restaurer l'état initial
+    auto it = initialStates_.find(objName);
     if (it != initialStates_.end()) {
       setObjectState(obj, it->second);
     }
@@ -55,13 +100,13 @@ bool TransformCommand::merge(const Command* other) {
     return false;
   }
 
-  // Vérifier que ce sont les mêmes objets
-  if (transformCmd->objects_.size() != objects_.size()) {
+  // ✅ Vérifier que ce sont les mêmes objets (par NOMS)
+  if (transformCmd->objectNames_.size() != objectNames_.size()) {
     return false;
   }
 
-  for (size_t i = 0; i < objects_.size(); ++i) {
-    if (transformCmd->objects_[i] != objects_[i]) {
+  for (size_t i = 0; i < objectNames_.size(); ++i) {
+    if (transformCmd->objectNames_[i] != objectNames_[i]) {
       return false;
     }
   }
@@ -77,10 +122,10 @@ bool TransformCommand::merge(const Command* other) {
 std::string TransformCommand::getLabel() const {
   std::string typeName = getTypeName();
 
-  if (objects_.size() == 1) {
-    return typeName + " " + objects_[0]->getName();
+  if (objectNames_.size() == 1) {
+    return typeName + " " + objectNames_[0];
   } else {
-    return typeName + " " + std::to_string(objects_.size()) + " objects";
+    return typeName + " " + std::to_string(objectNames_.size()) + " objects";
   }
 }
 

@@ -17,6 +17,7 @@
 #include "ui/SceneGraphPanel.h"
 #include "ui/ToolsPanel.h"
 
+#include <GLFW/glfw3.h>
 #include <algorithm>
 #include <cmath>
 
@@ -29,7 +30,9 @@ Application::Application()
     , groupManager_(sceneManager_, selectionManager_)
     , toolManager_()
     , cameraManager_()
-    , renderer_() {}
+    , renderer_()
+    , handCursor_(nullptr)
+    , isPanning_(false) {}
 
 void Application::setup() {
   ofSetWindowTitle("Xenon - 3D Scene Editor");
@@ -39,6 +42,9 @@ void Application::setup() {
   // Activer la profondeur 3D
   ofEnableDepthTest();
   ofEnableAlphaBlending();
+
+  // Créer le curseur "main" pour le pan (cache)
+  handCursor_ = glfwCreateStandardCursor(GLFW_HAND_CURSOR);
 
   // Caméras déjà initialisées dans CameraManager::CameraManager()
   // Activer les contrôles souris par défaut
@@ -75,16 +81,19 @@ void Application::setupTools() {
   auto translateTool = std::make_unique<tools::TranslateTool>(selectionManager_);
   translateTool->setCamera(cameraManager_.getActiveCameraAsOF());
   translateTool->setHistory(&history_);
+  translateTool->setSceneManager(&sceneManager_);
   toolManager_.registerTool(std::move(translateTool));
 
   auto rotateTool = std::make_unique<tools::RotateTool>(selectionManager_);
   rotateTool->setCamera(cameraManager_.getActiveCameraAsOF());
   rotateTool->setHistory(&history_);
+  rotateTool->setSceneManager(&sceneManager_);
   toolManager_.registerTool(std::move(rotateTool));
 
   auto scaleTool = std::make_unique<tools::ScaleTool>(selectionManager_);
   scaleTool->setCamera(cameraManager_.getActiveCameraAsOF());
   scaleTool->setHistory(&history_);
+  scaleTool->setSceneManager(&sceneManager_);
   toolManager_.registerTool(std::move(scaleTool));
 
   // Activer l'outil de sélection par défaut
@@ -275,7 +284,8 @@ void Application::setupUI() {
         // Grouper via commande undo/redo
         auto selected = selectionManager_.getSelectedObjects();
         if (selected.size() >= 2) {
-          auto cmd = std::make_unique<editor::GroupCommand>(groupManager_, selectionManager_, selected);
+          auto cmd = std::make_unique<editor::GroupCommand>(
+              groupManager_, sceneManager_, selectionManager_, selected);
           history_.execute(std::move(cmd));
         }
       } else if (toolName == "Ungroup") {
@@ -385,6 +395,7 @@ void Application::setupUI() {
     propertiesPanel->setSelectionManager(&selectionManager_);
     propertiesPanel->setToolManager(&toolManager_);
     propertiesPanel->setHistory(&history_);
+    propertiesPanel->setSceneManager(&sceneManager_);
     propertiesPanel->setVariantManager(&variantManager_);
     propertiesPanel->setBgColorCallback([this](const ofColor& color) { backgroundColor_ = color; });
   }
@@ -448,7 +459,11 @@ void Application::draw() {
 }
 
 void Application::exit() {
-  // Nettoyage
+  // Nettoyage du curseur GLFW
+  if (handCursor_) {
+    glfwDestroyCursor(static_cast<GLFWcursor*>(handCursor_));
+    handCursor_ = nullptr;
+  }
 }
 
 // === Événements OpenFrameworks ===
@@ -476,6 +491,18 @@ void Application::mouseDragged(int x, int y, int button) {
     for (int i = 0; i < 4; ++i) {
       if (cameraManager_.getCamera(i) == viewport->camera) {
         cameraManager_.getController(i)->onMouseDragged(x, y, button, mods.ctrl, mods.shift);
+
+        // ✅ Changer le curseur en "main" si le pan est actif (et pas déjà changé)
+        if (cameraManager_.getController(i)->isPanning() && !isPanning_) {
+          auto* glfwWindow = dynamic_cast<ofAppGLFWWindow*>(ofGetWindowPtr());
+          if (glfwWindow && handCursor_) {
+            void* window = glfwWindow->getGLFWWindow();
+            if (window) {
+              glfwSetCursor(static_cast<GLFWwindow*>(window), static_cast<GLFWcursor*>(handCursor_));
+              isPanning_ = true;
+            }
+          }
+        }
         break;
       }
     }
@@ -485,9 +512,10 @@ void Application::mouseDragged(int x, int y, int button) {
 
   // ✅ AJOUT : Transmettre le drag aux outils (Move, Rotate, Scale)
   if (isMouseDown_) {
-    glm::vec2 worldPos = screenToWorld(glm::vec2(x, y));
+    glm::vec2 screenPos(x, y);
+    glm::vec2 worldPos = screenToWorld(screenPos);
     glm::vec2 delta = worldPos - lastMousePos_;
-    toolManager_.onMouseDrag(worldPos, delta, mods);
+    toolManager_.onMouseDrag(screenPos, worldPos, delta, mods);
     lastMousePos_ = worldPos;
   }
 }
@@ -526,6 +554,43 @@ void Application::mousePressed(int x, int y, int button) {
 
 void Application::mouseReleased(int x, int y, int button) {
   inputManager_.onMouseButton(button, false);
+
+  // ✅ Restaurer le curseur si le pan vient de se terminer (bouton milieu relâché)
+  if (button == 1 && isPanning_) {
+    // Restaurer le curseur de l'outil actif
+    auto* glfwWindow = dynamic_cast<ofAppGLFWWindow*>(ofGetWindowPtr());
+    if (glfwWindow) {
+      void* window = glfwWindow->getGLFWWindow();
+      if (window) {
+        // Récupérer le curseur de l'outil actif depuis ToolManager
+        auto* activeTool = toolManager_.getActiveTool();
+        if (activeTool) {
+          int glfwCursorType = GLFW_ARROW_CURSOR;
+          switch (activeTool->getCursorType()) {
+          case tools::CursorType::Arrow:
+            glfwCursorType = GLFW_ARROW_CURSOR;
+            break;
+          case tools::CursorType::Hand:
+            glfwCursorType = GLFW_HAND_CURSOR;
+            break;
+          case tools::CursorType::Move:
+            glfwCursorType = GLFW_RESIZE_ALL_CURSOR;
+            break;
+          case tools::CursorType::Crosshair:
+            glfwCursorType = GLFW_CROSSHAIR_CURSOR;
+            break;
+          case tools::CursorType::ResizeDiagonal:
+            glfwCursorType = GLFW_RESIZE_NWSE_CURSOR;
+            break;
+          }
+          auto* cursor = glfwCreateStandardCursor(glfwCursorType);
+          glfwSetCursor(static_cast<GLFWwindow*>(window), static_cast<GLFWcursor*>(cursor));
+          // Note: pas de glfwDestroyCursor ici car le ToolManager gère les curseurs
+        }
+      }
+    }
+    isPanning_ = false;
+  }
 }
 
 void Application::mouseScrolled(int x, int y, float scrollX, float scrollY) {
@@ -570,8 +635,10 @@ void Application::gotMessage(ofMessage msg) {
 void Application::handlePointerInput(const core::PointerInput& input) {
   glm::vec2 worldPos = screenToWorld(input.pos);
 
-  // Désactiver la caméra si la souris est sur l'UI ou si on utilise un gizmo
-  if (isMouseOverUI(input.pos) || isUsingGizmo(worldPos)) {
+  // ✅ CORRECTION : Toujours permettre les contrôles caméra, sauf sur l'UI
+  // La caméra ne devrait être désactivée que si la souris est sur l'UI
+  // Les contrôles caméra (molette milieu, molette scroll) ne conflictent pas avec les outils
+  if (isMouseOverUI(input.pos)) {
     cameraManager_.disableMouseInput();
   } else {
     cameraManager_.enableMouseInput();
@@ -579,7 +646,7 @@ void Application::handlePointerInput(const core::PointerInput& input) {
 
   // Si la souris est pressée et bouge, c'est un drag
   if (isMouseDown_ && (input.delta.x != 0.0f || input.delta.y != 0.0f)) {
-    toolManager_.onMouseDrag(worldPos, input.delta, readModifiers());
+    toolManager_.onMouseDrag(input.pos, worldPos, input.delta, readModifiers());
   } else {
     toolManager_.onMouseMove(worldPos, readModifiers());
   }
@@ -625,8 +692,26 @@ void Application::handleInputAction(const core::InputAction& action) {
     // Grouper via commande undo/redo
     auto selected = selectionManager_.getSelectedObjects();
     if (selected.size() >= 2) {
-      auto cmd = std::make_unique<editor::GroupCommand>(groupManager_, selectionManager_, selected);
+      auto cmd =
+          std::make_unique<editor::GroupCommand>(groupManager_, sceneManager_, selectionManager_, selected);
       history_.execute(std::move(cmd));
+    }
+  } break;
+
+  case core::Action::UngroupSelectedObjects: {
+    // ✅ CORRECTION : Dégrouper le groupe sélectionné (Shift+G)
+    auto selected = selectionManager_.getSelectedObjects();
+    if (selected.size() == 1) {
+      auto* groupNode = dynamic_cast<scene::GroupNode*>(selected[0]);
+      if (groupNode) {
+        auto cmd = std::make_unique<editor::UngroupCommand>(
+            groupManager_, sceneManager_, selectionManager_, groupNode);
+        history_.execute(std::move(cmd));
+      } else {
+        ofLogWarning("Application") << "L'objet sélectionné n'est pas un groupe";
+      }
+    } else {
+      ofLogWarning("Application") << "Sélectionnez un seul groupe pour dégrouper";
     }
   } break;
 

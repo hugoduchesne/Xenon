@@ -41,6 +41,7 @@ public:
    * @post Liste d'objets sauvegardée
    */
   GroupCommand(scene::GroupManager& groupManager,
+               scene::SceneManager& sceneManager,
                scene::SelectionManager& selectionManager,
                const std::vector<scene::SceneObject*>& objectsToGroup);
 
@@ -50,6 +51,7 @@ public:
 
 private:
   scene::GroupManager& groupManager_;
+  scene::SceneManager& sceneManager_;
   scene::SelectionManager& selectionManager_;
   std::vector<std::string> objectNames_; ///< Noms des objets à grouper (au lieu de pointeurs)
   std::string groupName_;                ///< Nom du groupe créé

@@ -22,7 +22,8 @@ public:
   void onMouseDown(glm::vec2 screenPos, glm::vec2 worldPos, const core::Modifiers& mods) override;
   void onMouseMove(glm::vec2 worldPos, const core::Modifiers& mods) override;
   void onMouseUp(glm::vec2 worldPos, const core::Modifiers& mods) override;
-  void onMouseDrag(glm::vec2 worldPos, glm::vec2 delta, const core::Modifiers& mods) override;
+  void
+  onMouseDrag(glm::vec2 screenPos, glm::vec2 worldPos, glm::vec2 delta, const core::Modifiers& mods) override;
 
   void draw() override;
 

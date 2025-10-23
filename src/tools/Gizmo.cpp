@@ -144,9 +144,9 @@ GizmoType Gizmo::hitTest(GizmoMode mode,
     ofLogNotice("Gizmo") << "  → size monde: " << size << " → size écran: " << screenSize << " pixels";
   }
 
-  // ✅ Le threshold doit être proportionnel à la taille du gizmo à l'écran
-  // Utilisons 25% de la taille du gizmo (au lieu d'un threshold fixe)
-  float threshold = screenSize * 0.25f;
+  // ✅ Threshold réduit avec une meilleure logique de sélection
+  // On va tester TOUS les axes et retourner le PLUS PROCHE
+  float threshold = glm::max(screenSize * 0.3f, 12.0f);
   ofLogNotice("Gizmo") << "  → threshold adaptatif: " << threshold << " pixels";
 
   // Helper pour projeter 3D→2D
@@ -161,28 +161,42 @@ GizmoType Gizmo::hitTest(GizmoMode mode,
 
   switch (mode) {
   case GizmoMode::Translate: {
+    // ✅ CORRECTION : Tester TOUS les axes et retourner le PLUS PROCHE
+    float minDistance = std::numeric_limits<float>::max();
+    GizmoType closestAxis = GizmoType::None;
+
     // Axe X (horizontal vers la droite)
     glm::vec2 axisXEnd = projectTo2D(gizmoPos + glm::vec3(size, 0, 0));
     float distX = distanceToSegment(screenPos, center2D, axisXEnd);
     ofLogNotice("Gizmo") << "  → Axe X: end=(" << axisXEnd.x << ", " << axisXEnd.y << ") dist=" << distX;
-    if (distX < threshold) {
-      return GizmoType::TranslateX;
+    if (distX < minDistance) {
+      minDistance = distX;
+      closestAxis = GizmoType::TranslateX;
     }
 
     // Axe Y (vertical vers le haut)
     glm::vec2 axisYEnd = projectTo2D(gizmoPos + glm::vec3(0, size, 0));
     float distY = distanceToSegment(screenPos, center2D, axisYEnd);
     ofLogNotice("Gizmo") << "  → Axe Y: end=(" << axisYEnd.x << ", " << axisYEnd.y << ") dist=" << distY;
-    if (distY < threshold) {
-      return GizmoType::TranslateY;
+    if (distY < minDistance) {
+      minDistance = distY;
+      closestAxis = GizmoType::TranslateY;
     }
 
     // Axe Z (diagonal vers le haut-gauche en 2D, mais vraiment en profondeur)
     glm::vec2 axisZEnd = projectTo2D(gizmoPos + glm::vec3(0, 0, size));
     float distZ = distanceToSegment(screenPos, center2D, axisZEnd);
     ofLogNotice("Gizmo") << "  → Axe Z: end=(" << axisZEnd.x << ", " << axisZEnd.y << ") dist=" << distZ;
-    if (distZ < threshold) {
-      return GizmoType::TranslateZ;
+    if (distZ < minDistance) {
+      minDistance = distZ;
+      closestAxis = GizmoType::TranslateZ;
+    }
+
+    ofLogNotice("Gizmo") << "  → Plus proche: " << (int) closestAxis << " avec distance: " << minDistance;
+
+    // Retourner l'axe le plus proche SI il est dans le threshold
+    if (minDistance < threshold) {
+      return closestAxis;
     }
     break;
   }
@@ -243,23 +257,37 @@ GizmoType Gizmo::hitTest(GizmoMode mode,
   }
 
   case GizmoMode::Scale: {
-    // Pour le scale, on teste la proximité aux cubes aux extrémités
+    // ✅ CORRECTION : Tester TOUS les cubes et retourner le PLUS PROCHE
+    float minDistance = std::numeric_limits<float>::max();
+    GizmoType closestAxis = GizmoType::None;
+
     // Cube X
     glm::vec2 cubeXPos = projectTo2D(gizmoPos + glm::vec3(size, 0, 0));
-    if (glm::length(screenPos - cubeXPos) < threshold) {
-      return GizmoType::ScaleX;
+    float distX = glm::length(screenPos - cubeXPos);
+    if (distX < minDistance) {
+      minDistance = distX;
+      closestAxis = GizmoType::ScaleX;
     }
 
     // Cube Y
     glm::vec2 cubeYPos = projectTo2D(gizmoPos + glm::vec3(0, size, 0));
-    if (glm::length(screenPos - cubeYPos) < threshold) {
-      return GizmoType::ScaleY;
+    float distY = glm::length(screenPos - cubeYPos);
+    if (distY < minDistance) {
+      minDistance = distY;
+      closestAxis = GizmoType::ScaleY;
     }
 
     // Cube Z
     glm::vec2 cubeZPos = projectTo2D(gizmoPos + glm::vec3(0, 0, size));
-    if (glm::length(screenPos - cubeZPos) < threshold) {
-      return GizmoType::ScaleZ;
+    float distZ = glm::length(screenPos - cubeZPos);
+    if (distZ < minDistance) {
+      minDistance = distZ;
+      closestAxis = GizmoType::ScaleZ;
+    }
+
+    // Retourner l'axe le plus proche SI il est dans le threshold
+    if (minDistance < threshold) {
+      return closestAxis;
     }
     break;
   }
@@ -273,27 +301,40 @@ void Gizmo::drawArrow(const glm::vec3& start, const glm::vec3& end, const ofColo
   ofSetColor(color);
   ofSetLineWidth(thickness);
 
-  // Ligne principale
+  // Ligne principale (tige de la flèche)
   ofDrawLine(start.x, start.y, start.z, end.x, end.y, end.z);
 
-  // Pointe de la flèche (triangle 3D)
+  // ✅ Pointe de la flèche (cône 3D avec ofConePrimitive)
   glm::vec3 direction = glm::normalize(end - start);
-  glm::vec3 arrowTip = end;
-  float arrowSize = kGizmoArrowSize;
+  float coneHeight = kGizmoArrowSize;
+  float coneRadius = kGizmoArrowSize * 0.5f; // Rayon proportionnel
 
   ofFill();
 
-  // Calculer un vecteur perpendiculaire à la direction de la flèche
-  glm::vec3 up = std::abs(direction.y) < 0.9f ? glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0);
-  glm::vec3 right = glm::normalize(glm::cross(direction, up));
+  // Position et orientation du cône
+  ofPushMatrix();
+  ofTranslate(end.x, end.y, end.z);
 
-  // Calculer les 3 points du triangle en 3D
-  glm::vec3 p1 = arrowTip - direction * arrowSize + right * (arrowSize * 0.3f);
-  glm::vec3 p2 = arrowTip - direction * arrowSize - right * (arrowSize * 0.3f);
+  // Calculer la rotation pour orienter le cône dans la direction de la flèche
+  // Le cône par défaut de ofConePrimitive pointe vers +Y
+  glm::vec3 defaultDir(0, -1, 0);
+  glm::vec3 axis = glm::cross(defaultDir, direction);
+  float angle = glm::degrees(acos(glm::clamp(glm::dot(defaultDir, direction), -1.0f, 1.0f)));
 
-  // Dessiner le triangle 3D (9 paramètres : x1,y1,z1, x2,y2,z2, x3,y3,z3)
-  ofDrawTriangle(arrowTip.x, arrowTip.y, arrowTip.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
+  if (glm::length(axis) > 0.0001f) {
+    ofRotateDeg(angle, axis.x, axis.y, axis.z);
+  }
 
+  // ✅ Translater pour que la BASE du cône soit à l'origine (bout de la flèche)
+  // Le cône pointe vers +Y, donc la base est à -Y
+  ofTranslate(0, coneHeight * 0.5f, 0);
+
+  // Créer et dessiner le cône avec ofConePrimitive
+  ofConePrimitive cone;
+  cone.set(coneRadius, coneHeight, 12, 3, 2);
+  cone.draw();
+
+  ofPopMatrix();
   ofPopStyle();
 }
 

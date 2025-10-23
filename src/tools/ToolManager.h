@@ -99,7 +99,7 @@ public:
   void onMouseDown(glm::vec2 screenPos, glm::vec2 worldPos, const core::Modifiers& mods);
   void onMouseMove(glm::vec2 worldPos, const core::Modifiers& mods);
   void onMouseUp(glm::vec2 worldPos, const core::Modifiers& mods);
-  void onMouseDrag(glm::vec2 worldPos, glm::vec2 delta, const core::Modifiers& mods);
+  void onMouseDrag(glm::vec2 screenPos, glm::vec2 worldPos, glm::vec2 delta, const core::Modifiers& mods);
 
   void onKeyDown(int key, const core::Modifiers& mods);
   void onKeyUp(int key, const core::Modifiers& mods);

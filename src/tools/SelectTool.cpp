@@ -80,7 +80,10 @@ void SelectTool::onMouseUp(glm::vec2 worldPos, const core::Modifiers& mods) {
   // Rien à faire pour l'instant
 }
 
-void SelectTool::onMouseDrag(glm::vec2 worldPos, glm::vec2 delta, const core::Modifiers& mods) {
+void SelectTool::onMouseDrag(glm::vec2 screenPos,
+                             glm::vec2 worldPos,
+                             glm::vec2 delta,
+                             const core::Modifiers& mods) {
   // L'outil Select ne fait pas de déplacement (utiliser TranslateTool)
 }
 

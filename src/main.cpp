@@ -3,7 +3,7 @@
 
 int main() {
   ofGLFWWindowSettings settings;
-  settings.setSize(1024, 768);
+  settings.setSize(1280, 720);
   settings.setGLVersion(3, 3);
   settings.windowMode = OF_WINDOW; // can also be OF_FULLSCREEN
   settings.decorated = true;
