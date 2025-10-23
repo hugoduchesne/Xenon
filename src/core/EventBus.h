@@ -1,7 +1,6 @@
 /**
  * @file EventBus.h
  * @brief Bus d'événements typé avec gestion RAII des abonnements
- * @date 2025-01-12
  */
 
 #pragma once

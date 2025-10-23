@@ -1,7 +1,6 @@
 /**
  * @file AssetPanel.h
  * @brief Panel pour gérer les assets (textures, modèles 3D)
- * @date 2025-01-17
  */
 
 #pragma once
@@ -96,6 +95,12 @@ public:
   void setModelSelectCallback(
       std::function<void(std::shared_ptr<std::vector<render::MeshData>>, const std::string&)> cb);
 
+  /**
+   * @brief Définit le callback de création de grille d'image.
+   * @param cb Callback(texture, rows, cols, spacing)
+   */
+  void setImageGridCallback(std::function<void(std::shared_ptr<render::Texture>, int, int, float)> cb);
+
 private:
   /**
    * @brief Référence vers le cache de ressources
@@ -136,6 +141,14 @@ private:
    */
   bool ignoreFirstClickImage_ = true;
   bool ignoreFirstClickModel_ = true;
+  bool ignoreFirstClickGrid_ = true;
+
+  // --- Image Grid UI ---
+  ofxLabel gridLabel_;
+  ofParameter<int> gridRowsParam_;
+  ofParameter<int> gridColsParam_;
+  ofParameter<float> gridSpacingParam_;
+  ofxButton createGridBtn_;
 
   /**
    * @brief Callback appelé lors de la sélection d'une texture
@@ -147,6 +160,11 @@ private:
    */
   std::function<void(std::shared_ptr<std::vector<render::MeshData>>, const std::string&)>
       modelSelectCallback_;
+
+  /**
+   * @brief Callback appelé lors de la création d'une grille d'image
+   */
+  std::function<void(std::shared_ptr<render::Texture>, int, int, float)> imageGridCallback_;
 
   // === Méthodes internes ===
 
@@ -183,6 +201,11 @@ private:
    * @brief Rafraîchit la liste des modèles depuis le cache
    */
   void refreshModelList();
+
+  /**
+   * @brief Callback du bouton "Create Image Grid"
+   */
+  void onCreateGridClicked();
 };
 
 } // namespace ui

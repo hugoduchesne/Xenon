@@ -1,7 +1,6 @@
 /**
  * @file Camera.h
  * @brief Caméra 3D (Perspective / Orthographique)
- * @date 2025-01-12
  */
 
 #pragma once

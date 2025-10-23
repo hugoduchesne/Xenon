@@ -50,6 +50,23 @@ void AssetPanel::setup() {
   guiPanel_.add(&texturesListLabel_);
   guiPanel_.add(&modelsListLabel_);
 
+  // --- Image Grid ---
+  gridLabel_.setup("— Image Grid —", "");
+  guiPanel_.add(&gridLabel_);
+
+  gridRowsParam_.set("Rows", 5, 1, 20);
+  guiPanel_.add(gridRowsParam_);
+
+  gridColsParam_.set("Cols", 5, 1, 20);
+  guiPanel_.add(gridColsParam_);
+
+  gridSpacingParam_.set("Spacing (px)", 10.0f, 0.0f, 100.0f);
+  guiPanel_.add(gridSpacingParam_);
+
+  createGridBtn_.setup("Create Image Grid");
+  createGridBtn_.addListener(this, &AssetPanel::onCreateGridClicked);
+  guiPanel_.add(&createGridBtn_);
+
   ofLogNotice("AssetPanel") << "✅ Panel Assets initialisé";
 }
 
@@ -77,6 +94,37 @@ void AssetPanel::setTextureSelectCallback(std::function<void(std::shared_ptr<ren
 void AssetPanel::setModelSelectCallback(
     std::function<void(std::shared_ptr<std::vector<render::MeshData>>, const std::string&)> cb) {
   modelSelectCallback_ = cb;
+}
+
+void AssetPanel::setImageGridCallback(
+    std::function<void(std::shared_ptr<render::Texture>, int, int, float)> cb) {
+  imageGridCallback_ = cb;
+}
+
+void AssetPanel::onCreateGridClicked() {
+  if (ignoreFirstClickGrid_) {
+    ignoreFirstClickGrid_ = false;
+    return;
+  }
+
+  if (selectedTextureIndex_ < 0 || selectedTextureIndex_ >= static_cast<int>(textures_.size())) {
+    ofLogWarning("AssetPanel") << "⚠️ Aucune image sélectionnée pour créer une grille";
+    return;
+  }
+
+  if (!imageGridCallback_) {
+    ofLogError("AssetPanel") << "❌ Callback Image Grid non défini";
+    return;
+  }
+
+  auto texture = textures_[selectedTextureIndex_];
+  int rows = gridRowsParam_;
+  int cols = gridColsParam_;
+  float spacing = gridSpacingParam_;
+
+  ofLogNotice("AssetPanel") << "🎨 Création grille " << rows << "x" << cols << " depuis "
+                            << texture->getName();
+  imageGridCallback_(texture, rows, cols, spacing);
 }
 
 void AssetPanel::onImportImageClicked() {

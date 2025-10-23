@@ -1,7 +1,6 @@
 /**
  * @file GroupManager.h
  * @brief Gestionnaire de groupes d'objets dans la scène
- * @date 2025-01-13
  */
 
 #pragma once

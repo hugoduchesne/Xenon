@@ -1,7 +1,6 @@
 /**
  * @file Renderer.h
  * @brief Responsable du rendu complet de l'application (3D + UI + debug)
- * @date 2025-01-13
  */
 
 #pragma once
@@ -76,6 +75,15 @@ public:
               tools::ToolManager& tools,
               ui::UIManager& ui,
               const ofColor& bgColor);
+
+  /**
+   * @brief Rend la scène pour l'export (sans UI, sans debug).
+   * @param scene Gestionnaire de scène
+   * @param cameraIndex Index de la caméra à utiliser (0 = Perspective par défaut)
+   * @param bgColor Couleur de fond
+   * @details Utilisé par ImageExporter/SequenceExporter pour rendre uniquement la scène.
+   */
+  void renderSceneForExport(scene::SceneManager& scene, int cameraIndex, const ofColor& bgColor);
 
   /**
    * @brief Gère le resize de fenêtre

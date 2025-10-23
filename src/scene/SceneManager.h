@@ -1,7 +1,6 @@
 /**
  * @file SceneManager.h
  * @brief Gestionnaire central de la scène 3D/2D
- * @date 2025-01-12
  */
 
 #pragma once

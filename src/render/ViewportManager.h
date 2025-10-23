@@ -1,7 +1,6 @@
 /**
  * @file ViewportManager.h
  * @brief Gestionnaire de layouts multi-vues pour rendu simultané
- * @date 2025-01-14
  */
 
 #pragma once
@@ -10,7 +9,6 @@
 
 #include <array>
 #include <vector>
-
 
 // Forward declarations
 namespace scene {

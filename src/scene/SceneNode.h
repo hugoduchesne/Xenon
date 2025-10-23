@@ -1,7 +1,6 @@
 /**
  * @file SceneNode.h
  * @brief Node de base pour le graphe de scène hiérarchique
- * @date 2025-01-13
  */
 
 #pragma once

@@ -1,7 +1,6 @@
 /**
  * @file CameraController.h
  * @brief Contrôleur de caméra (orbit, pan, zoom) découplé
- * @date 2025-01-13
  *
  * @details Remplace les fonctionnalités de contrôle d'ofEasyCam en découplant
  * les transformations (Camera) et les contrôles interactifs (CameraController).

@@ -1,7 +1,6 @@
 /**
  * @file InputManager.h
  * @brief Gestionnaire d'entrées utilisateur (clavier, souris, manette)
- * @date 2025-01-12
  */
 
 #pragma once

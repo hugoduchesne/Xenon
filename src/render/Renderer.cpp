@@ -69,6 +69,48 @@ void Renderer::render(scene::SceneManager& scene,
   }
 }
 
+void Renderer::renderSceneForExport(scene::SceneManager& scene, int cameraIndex, const ofColor& bgColor) {
+  // Fond
+  ofClear(bgColor);
+
+  // Vérifier index caméra
+  if (cameraIndex < 0 || cameraIndex >= static_cast<int>(cameras_.size()) || !cameras_[cameraIndex]) {
+    ofLogError("Renderer") << "❌ Index caméra invalide pour export: " << cameraIndex;
+    return;
+  }
+
+  scene::Camera* camera = cameras_[cameraIndex];
+
+  // Commencer le rendu avec la caméra
+  ofRectangle fullRect(0, 0, ofGetWidth(), ofGetHeight());
+  camera->begin(fullRect);
+
+  // Activer l'éclairage pour la perspective
+  bool useLighting = lightingEnabled_ && (camera->getType() == scene::CameraType::PERSPECTIVE);
+  g_lightingActive = useLighting;
+
+  if (useLighting) {
+    ofEnableLighting();
+    keyLight_.enable();
+    fillLight_.enable();
+    rimLight_.enable();
+  }
+
+  // Dessiner grille + scène (toujours avec grille pour l'export)
+  drawGrid3D();
+  scene.draw();
+
+  // Désactiver l'éclairage
+  if (useLighting) {
+    keyLight_.disable();
+    fillLight_.disable();
+    rimLight_.disable();
+    ofDisableLighting();
+  }
+
+  camera->end();
+}
+
 void Renderer::renderViewport(const Viewport& viewport,
                               scene::SceneManager& scene,
                               scene::SelectionManager& selection,

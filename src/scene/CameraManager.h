@@ -1,7 +1,6 @@
 /**
  * @file CameraManager.h
  * @brief Gestionnaire de 4 caméras prédéfinies
- * @date 2025-01-13
  *
  * @details Gère 4 caméras (Perspective, Top, Front, Right) et leurs contrôleurs.
  * Remplace ofEasyCam dans l'architecture de Xenon.

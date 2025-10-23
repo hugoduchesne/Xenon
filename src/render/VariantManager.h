@@ -1,7 +1,6 @@
 /**
  * @file VariantManager.h
  * @brief Gestionnaire de variants par type de mesh
- * @date 2025-01-17
  */
 
 #pragma once

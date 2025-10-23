@@ -157,8 +157,114 @@ void Application::setupUI() {
         history_.execute(std::move(cmd));
       });
 
+  // Callback : créer une grille d'image (échantillonnage)
+  assetPanel_->setImageGridCallback(
+      [this](std::shared_ptr<render::Texture> texture, int rows, int cols, float spacing) {
+        ofLogNotice("Application") << "🎨 Création grille " << rows << "x" << cols << " depuis "
+                                   << texture->getName();
+
+        // Échantillonner l'image avec GridSampler
+        sampling::GridSettings gridSettings;
+        gridSettings.rows = rows;
+        gridSettings.cols = cols;
+        gridSettings.spacing = spacing;
+
+        // Récupérer les pixels de la texture
+        ofPixels pixels;
+        texture->getOFTexture().readToPixels(pixels);
+
+        auto samples = sampling::GridSampler::sample(pixels, gridSettings);
+
+        if (samples.empty()) {
+          ofLogError("Application") << "❌ Échec échantillonnage grille";
+          return;
+        }
+
+        // Calculer taille tuile + layout
+        auto [tileWidth, tileHeight] =
+            sampling::GridSampler::calculateTileSize(texture->getWidth(), texture->getHeight(), gridSettings);
+
+        // Générer Rectangle2D pour chaque tuile
+        for (const auto& sample : samples) {
+          std::string name =
+              texture->getName() + "_" + std::to_string(sample.row) + "_" + std::to_string(sample.col);
+          auto rect = std::make_unique<scene::Rectangle2D>(tileWidth, tileHeight, name);
+
+          // Position dans la grille (avec espacement)
+          float x =
+              sample.col * (tileWidth + spacing) - (cols * (tileWidth + spacing)) / 2.0f + tileWidth / 2.0f;
+          float y = sample.row * (tileHeight + spacing) - (rows * (tileHeight + spacing)) / 2.0f
+                    + tileHeight / 2.0f;
+          rect->setPosition(glm::vec2(x, y));
+
+          // Créer une texture pour cette tuile
+          auto tileTexture = std::make_shared<render::Texture>();
+          ofTexture& tex = const_cast<ofTexture&>(tileTexture->getOFTexture());
+          tex.allocate(sample.pixels);
+          tileTexture->setName(name);
+          rect->setTexture(tileTexture);
+
+          // Ajouter à la scène via commande
+          auto cmd = std::make_unique<editor::CreateObjectCommand>(sceneManager_, std::move(rect));
+          history_.execute(std::move(cmd));
+        }
+
+        ofLogNotice("Application") << "✅ Grille créée: " << samples.size() << " rectangles";
+      });
+
   // Ajouter l'AssetPanel au UIManager
   uiManager_.addPanel(assetPanel_);
+
+  // Créer et initialiser l'ExportPanel
+  exportPanel_ = std::make_shared<ui::ExportPanel>(750, 10);
+  exportPanel_->setup();
+
+  // Callback : exporter séquence
+  exportPanel_->setExportCallback([this](render::SequenceSettings settings) {
+    ofLogNotice("Application") << "🎬 Début export séquence...";
+    exportPanel_->setExporting(true);
+
+    // Progress callback
+    sequenceExporter_.setProgressCallback([this](int current, int total) {
+      exportPanel_->updateProgress(current, total);
+      ofLogVerbose("Application") << "📸 Frame " << current << "/" << total;
+    });
+
+    // Fonction d'update de la scène (pour l'instant : vide, scène statique)
+    auto updateScene = [this](int frame) {
+      // TODO (Feature future): Appliquer keyframes + interpolation
+      // Pour l'instant : scène statique répétée
+    };
+
+    // Fonction de rendu (dessine la scène avec la caméra active)
+    auto renderFunc = [this]() {
+      renderer_.renderSceneForExport(sceneManager_, activeViewportCameraIndex_, backgroundColor_);
+    };
+
+    // Lancer l'export (bloquant pour l'instant)
+    bool success = sequenceExporter_.exportSequence(settings, updateScene, renderFunc);
+
+    // Fin export
+    exportPanel_->setExporting(false);
+    exportPanel_->resetProgress();
+
+    if (success) {
+      ofLogNotice("Application") << "✅ Export séquence terminé: " << settings.outputDir;
+    } else {
+      ofLogError("Application") << "❌ Échec export séquence";
+    }
+  });
+
+  // Ajouter l'ExportPanel au UIManager
+  uiManager_.addPanel(exportPanel_);
+
+  // Créer et initialiser le CompositeShapesPanel
+  compositeShapesPanel_ =
+      std::make_shared<ui::CompositeShapesPanel>(sceneManager_, selectionManager_, groupManager_, history_);
+  compositeShapesPanel_->setup();
+
+  // Ajouter le CompositeShapesPanel au UIManager
+  uiManager_.addPanel(compositeShapesPanel_);
 
   // Connecter les callbacks du ToolsPanel
   auto* toolsPanel = dynamic_cast<ui::ToolsPanel*>(uiManager_.getPanel("Tools"));
@@ -315,10 +421,24 @@ void Application::update() {
   // 4. Mise à jour de l'UI
   uiManager_.update();
 
-  // 5. Traitement des événements d'entrée
+  // 5. Mise à jour du Live Recording (capture frame si nécessaire)
+  if (sequenceExporter_.isExporting()) {
+    auto renderFunc = [this]() {
+      renderer_.renderSceneForExport(sceneManager_, activeViewportCameraIndex_, backgroundColor_);
+    };
+    sequenceExporter_.updateLiveRecording(dt, renderFunc);
+
+    // Si l'enregistrement vient de se terminer, réinitialiser l'UI
+    if (!sequenceExporter_.isExporting()) {
+      exportPanel_->setExporting(false);
+      exportPanel_->resetProgress();
+    }
+  }
+
+  // 6. Traitement des événements d'entrée
   inputManager_.flush(false, false);
 
-  // 6. Pompage des événements
+  // 7. Pompage des événements
   eventSystem_.pumpEarly();
   eventSystem_.pumpLate();
 }

@@ -1,7 +1,6 @@
 /**
  * @file Texture.h
  * @brief Wrapper OpenFrameworks texture avec métadonnées
- * @date 2025-01-17
  */
 
 #pragma once
@@ -12,7 +11,6 @@
 
 #include <glm/glm.hpp>
 #include <string>
-
 
 namespace render {
 
@@ -87,6 +85,14 @@ public:
    */
   const std::string& getName() const {
     return name_;
+  }
+
+  /**
+   * @brief Définit le nom de la texture
+   * @param name Nouveau nom
+   */
+  void setName(const std::string& name) {
+    name_ = name;
   }
 
   /**

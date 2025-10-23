@@ -1,7 +1,6 @@
 /**
  * @file GroupNode.h
  * @brief Node invisible pour regrouper d'autres objets
- * @date 2025-01-13
  */
 
 #pragma once

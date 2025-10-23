@@ -1,7 +1,6 @@
 /**
  * @file EventSystem.h
  * @brief Système d'événements dual-phase (Early/Late)
- * @date 2025-01-12
  *
  * @details Encapsule deux EventBus indépendants :
  * - **Early** : Input (souris, clavier, scroll)

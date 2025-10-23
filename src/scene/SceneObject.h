@@ -1,7 +1,6 @@
 /**
  * @file SceneObject.h
  * @brief Hiérarchie des objets de scène (interface abstraite avec SceneNode)
- * @date 2025-01-13
  */
 
 #pragma once

@@ -1,7 +1,6 @@
 /**
  * @file PropertiesPanel.h
  * @brief Panneau de propriétés pour éditer les attributs des objets sélectionnés
- * @date 2025-01-12
  */
 
 #pragma once

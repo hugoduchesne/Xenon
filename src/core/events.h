@@ -1,7 +1,6 @@
 /**
  * @file events.h
  * @brief Définitions des événements de l'application (structs C++)
- * @date 2025-01-12
  *
  * @details Tous les événements sont des structs simples passés via EventBus.
  * Organisation : Input (Early) → Scene (Late) → UI/Viewport (Late) → Système (Late)

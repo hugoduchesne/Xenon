@@ -1,7 +1,6 @@
 /**
  * @file Bounds3D.h
  * @brief Boîte englobante 3D alignée sur les axes (AABB - Axis-Aligned Bounding Box)
- * @date 2025-01-13
  */
 
 #pragma once

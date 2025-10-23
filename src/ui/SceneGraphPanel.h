@@ -1,8 +1,7 @@
 /**
  * @file SceneGraphPanel.h
  * @brief Panneau affichant le graphe de scène hiérarchique
- * @date 2025-01-13
- * 
+ *
  * @warning ⚠️ STATUS: INACTIVE - Désactivé dans UIManager
  * @note Code fonctionnel et testé (Lot F - Type Registry/Polymorphisme)
  * @note Pour activer : Décommenter dans UIManager::setupDefaultPanels() ligne 176-178

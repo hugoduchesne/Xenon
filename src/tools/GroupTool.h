@@ -1,7 +1,6 @@
 /**
  * @file GroupTool.h
  * @brief Outil pour créer et gérer des groupes d'objets
- * @date 2025-01-13
  *
  * @warning ⚠️ STATUS: INCOMPLETE - Non utilisé actuellement
  * @todo Implémenter createGroupFromSelection() et dissolveGroup()

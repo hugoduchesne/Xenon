@@ -1,7 +1,6 @@
 /**
  * @file SceneFactory.h
  * @brief Factory pour créer des objets de scène et des scènes de démonstration
- * @date 2025-01-13
  */
 
 #pragma once

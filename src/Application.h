@@ -1,7 +1,6 @@
 /**
  * @file Application.h
  * @brief Classe principale de l'application Xenon (éditeur de scène 3D)
- * @date 2025-01-12
  */
 
 #pragma once
@@ -11,9 +10,12 @@
 #include "core/events.h"
 #include "editor/History.h"
 #include "ofMain.h"
+#include "primitives/2d/Rectangle2D.h"
 #include "render/Renderer.h"
 #include "render/ResourceCache.h"
+#include "render/SequenceExporter.h"
 #include "render/VariantManager.h"
+#include "sampling/GridSampler.h"
 #include "scene/CameraManager.h"
 #include "scene/GroupManager.h"
 #include "scene/SceneFactory.h"
@@ -21,6 +23,8 @@
 #include "scene/SelectionManager.h"
 #include "tools/ToolManager.h"
 #include "ui/AssetPanel.h"
+#include "ui/CompositeShapesPanel.h"
+#include "ui/ExportPanel.h"
 #include "ui/UIManager.h"
 
 #include <vector>
@@ -107,6 +111,11 @@ private:
 
   // UI - Panel Assets (possédé par Application, référencé par UIManager)
   std::shared_ptr<ui::AssetPanel> assetPanel_;
+  std::shared_ptr<ui::ExportPanel> exportPanel_;
+  std::shared_ptr<ui::CompositeShapesPanel> compositeShapesPanel_;
+
+  // Export séquence
+  render::SequenceExporter sequenceExporter_;
 
   // Rendu
   render::Renderer renderer_;

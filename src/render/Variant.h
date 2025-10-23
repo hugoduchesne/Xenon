@@ -1,7 +1,6 @@
 /**
  * @file Variant.h
  * @brief Système de variants visuels (Material + Paramètres géométriques)
- * @date 2025-01-17
  */
 
 #pragma once

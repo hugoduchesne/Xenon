@@ -1,7 +1,6 @@
 /**
  * @file ResourceCache.h
  * @brief Cache global pour textures et modèles 3D
- * @date 2025-01-17
  */
 
 #pragma once

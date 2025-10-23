@@ -74,11 +74,9 @@ private:
   ofxButton createLineBtn_;
   ofxButton createTriangleBtn_;
 
-  // Création d'objets 3D (placeholders)
+  // Création d'objets 3D
   ofxButton createCubeBtn_;
   ofxButton createSphereBtn_;
-  ofxButton createLightBtn_;
-  ofxButton createCameraBtn_;
 
   // Toggle éclairage
   ofxToggle lightingToggle_;
@@ -107,8 +105,6 @@ private:
 
   void onCreateCube();
   void onCreateSphere();
-  void onCreateLight();
-  void onCreateCamera();
 
   void onLayoutSingle();
   void onLayoutQuad();

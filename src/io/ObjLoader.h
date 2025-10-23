@@ -1,7 +1,6 @@
 /**
  * @file ObjLoader.h
  * @brief Chargement de modèles 3D via ofxAssimpModelLoader
- * @date 2025-01-17
  */
 
 #pragma once

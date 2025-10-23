@@ -48,8 +48,6 @@ void ToolsPanel::setup() {
 
   createCubeBtn_.setup("Cube");
   createSphereBtn_.setup("Sphere");
-  createLightBtn_.setup("Light");
-  createCameraBtn_.setup("Camera");
 
   // Setup lighting toggle (activé par défaut)
   lightingToggle_.setup("Lighting Enabled", true);
@@ -85,10 +83,6 @@ void ToolsPanel::setup() {
   createCubeBtn_.setPosition(10, yPos);
   yPos += spacing;
   createSphereBtn_.setPosition(10, yPos);
-  yPos += spacing;
-  createLightBtn_.setPosition(10, yPos);
-  yPos += spacing;
-  createCameraBtn_.setPosition(10, yPos);
 
   // Add buttons to gui panel with group labels
 
@@ -132,8 +126,6 @@ void ToolsPanel::setup() {
   guiPanel_.add(&objects3DLabel_);
   guiPanel_.add(&createCubeBtn_);
   guiPanel_.add(&createSphereBtn_);
-  guiPanel_.add(&createLightBtn_);
-  guiPanel_.add(&createCameraBtn_);
 
   // LIGHTING group
   guiPanel_.add(&lightingToggle_);
@@ -171,8 +163,6 @@ void ToolsPanel::setup() {
 
   createCubeBtn_.addListener(this, &ToolsPanel::onCreateCube);
   createSphereBtn_.addListener(this, &ToolsPanel::onCreateSphere);
-  createLightBtn_.addListener(this, &ToolsPanel::onCreateLight);
-  createCameraBtn_.addListener(this, &ToolsPanel::onCreateCamera);
 }
 
 void ToolsPanel::update() {
@@ -263,16 +253,6 @@ void ToolsPanel::onCreateCube() {
 void ToolsPanel::onCreateSphere() {
   if (createObjectCallback_)
     createObjectCallback_("Sphere3D");
-}
-
-void ToolsPanel::onCreateLight() {
-  if (createObjectCallback_)
-    createObjectCallback_("Light");
-}
-
-void ToolsPanel::onCreateCamera() {
-  if (createObjectCallback_)
-    createObjectCallback_("Camera");
 }
 
 void ToolsPanel::onGroupObjects() {

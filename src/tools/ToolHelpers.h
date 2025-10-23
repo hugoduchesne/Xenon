@@ -1,7 +1,6 @@
 /**
  * @file ToolHelpers.h
  * @brief Fonctions utilitaires communes aux outils de manipulation (Translate, Rotate, Scale).
- * @date 2025-10-13
  *
  * @details
  * Ce module fournit des helpers réutilisables pour éviter la duplication de code
@@ -18,7 +17,6 @@
 
 #include <functional>
 #include <glm/glm.hpp>
-
 
 namespace tools {
 
