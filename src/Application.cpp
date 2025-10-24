@@ -14,6 +14,7 @@
 #include "tools/SelectTool.h"
 #include "tools/TranslateTool.h"
 #include "ui/PropertiesPanel.h"
+#include "ui/RenderPanel.h"
 #include "ui/SceneGraphPanel.h"
 #include "ui/ToolsPanel.h"
 
@@ -275,6 +276,13 @@ void Application::setupUI() {
   // Ajouter le CompositeShapesPanel au UIManager
   uiManager_.addPanel(compositeShapesPanel_);
 
+  // Créer et initialiser le RenderPanel (contrôle de l'éclairage et des shaders)
+  renderPanel_ = std::make_shared<ui::RenderPanel>(1090, 10, &renderer_);
+  renderPanel_->setup();
+
+  // Ajouter le RenderPanel au UIManager
+  uiManager_.addPanel(renderPanel_);
+
   // Connecter les callbacks du ToolsPanel
   auto* toolsPanel = dynamic_cast<ui::ToolsPanel*>(uiManager_.getPanel("Tools"));
   if (toolsPanel) {
@@ -336,10 +344,11 @@ void Application::setupUI() {
       ofLogNotice("Application") << "Layout changé: " << layoutId;
     });
 
-    toolsPanel->setLightingCallback([this](bool enabled) {
-      renderer_.setLightingEnabled(enabled);
-      ofLogNotice("Application") << "Lighting " << (enabled ? "enabled" : "disabled");
-    });
+    // NOTE: Lighting callback supprimé du ToolsPanel - maintenant géré par RenderPanel
+    // toolsPanel->setLightingCallback([this](bool enabled) {
+    //   renderer_.setLightingEnabled(enabled);
+    //   ofLogNotice("Application") << "Lighting " << (enabled ? "enabled" : "disabled");
+    // });
 
     toolsPanel->setCameraControlCallback([this](const std::string& action, int value) {
       // Utiliser la caméra du viewport actif (celui sous la souris récemment)

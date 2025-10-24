@@ -11,6 +11,7 @@
 #include "ofGraphics.h"
 #include "ofLog.h"
 #include "ofMaterial.h"
+#include "render/Renderer.h"
 
 namespace scene {
 
@@ -63,27 +64,72 @@ void ImportedMesh3D::draw() const {
   // Appliquer la transformation 3D
   ofMultMatrix(getTransformMatrix());
 
-  // Appliquer le matériau 3D (comme Cube3D et Sphere3D)
-  // Toujours utiliser ofMaterial pour cohérence avec les autres primitives
-  ofMaterial mat;
-  mat.setDiffuseColor(color_);
-  mat.setSpecularColor(specularColor_);
-  mat.setShininess(shininess_);
-  mat.begin();
+  // ========== RENDU AVEC ÉCLAIRAGE : 3 MODES POSSIBLES ==========
+  // Mode 1 : Custom shaders (indépendant de lightingEnabled)
+  if (render::g_useCustomShaders && render::g_activeShaderManager) {
+    // ========== MODE 1: CUSTOM SHADERS (nouveau) ==========
+    // Activer le shader (OF gère les matrices automatiquement)
+    render::g_activeShaderManager->begin(glm::mat4(1.0f), glm::mat4(1.0f), glm::mat4(1.0f), glm::vec3(0.0f));
 
-  if (wireframe_) {
-    ofNoFill();
-    for (const auto& vboMesh : vboMeshes_) {
-      vboMesh.drawWireframe();
+    // Configurer les propriétés du matériau de cet objet
+    glm::vec3 baseColor(color_.r / 255.0f, color_.g / 255.0f, color_.b / 255.0f);
+    float specular = shininess_ / 128.0f; // Normaliser [0..128] -> [0..1]
+    render::g_activeShaderManager->setMaterialUniforms(baseColor, specular, shininess_);
+
+    // Dessiner la géométrie
+    if (wireframe_) {
+      ofNoFill();
+      for (const auto& vboMesh : vboMeshes_) {
+        vboMesh.drawWireframe();
+      }
+    } else {
+      ofFill();
+      for (const auto& vboMesh : vboMeshes_) {
+        vboMesh.draw();
+      }
     }
+
+    // Désactiver le shader
+    render::g_activeShaderManager->end();
+
+  } else if (render::g_lightingActive) {
+    // ========== MODE 2: LEGACY ofMaterial + ofLight (ancien) ==========
+    ofMaterial mat;
+    mat.setDiffuseColor(color_);
+    mat.setSpecularColor(specularColor_);
+    mat.setShininess(shininess_);
+    mat.begin();
+
+    if (wireframe_) {
+      ofNoFill();
+      for (const auto& vboMesh : vboMeshes_) {
+        vboMesh.drawWireframe();
+      }
+    } else {
+      ofFill();
+      for (const auto& vboMesh : vboMeshes_) {
+        vboMesh.draw();
+      }
+    }
+
+    mat.end();
+
   } else {
-    ofFill();
-    for (const auto& vboMesh : vboMeshes_) {
-      vboMesh.draw();
+    // ========== MODE 3: SANS ÉCLAIRAGE (flat color pour vues ortho) ==========
+    ofSetColor(color_);
+
+    if (wireframe_) {
+      ofNoFill();
+      for (const auto& vboMesh : vboMeshes_) {
+        vboMesh.drawWireframe();
+      }
+    } else {
+      ofFill();
+      for (const auto& vboMesh : vboMeshes_) {
+        vboMesh.draw();
+      }
     }
   }
-
-  mat.end();
 
   ofPopStyle();
   ofPopMatrix();

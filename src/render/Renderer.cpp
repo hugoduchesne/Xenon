@@ -9,11 +9,23 @@
 
 namespace render {
 
-// Variable globale pour l'état d'éclairage pendant le rendu
+// ========== CONTEXTE DE RENDU GLOBAL ==========
 bool g_lightingActive = false;
+bool g_useCustomShaders = true;
+ShaderManager* g_activeShaderManager = nullptr;
+glm::mat4 g_activeViewMatrix;
+glm::mat4 g_activeProjectionMatrix;
+glm::vec3 g_activeCameraPosition;
 
 Renderer::Renderer() {
   setupLighting();
+
+  // Initialiser le système de shaders
+  if (!shaderManager_.setup()) {
+    ofLogError("Renderer") << "Failed to initialize shader system, falling back to Legacy mode";
+    shaderManager_.setLightingMode(LightingMode::LEGACY);
+    g_useCustomShaders = false;
+  }
 }
 
 void Renderer::setup(const std::array<scene::Camera*, 4>& cameras, int windowWidth, int windowHeight) {
@@ -65,7 +77,7 @@ void Renderer::render(scene::SceneManager& scene,
     drawDebugInfo(tools.getActiveToolName(),
                   selection.getSelectionCount(),
                   scene.getObjects().size(),
-                  firstViewport.camera->getPosition3D());
+                  firstViewport.camera->getGlobalPosition());
   }
 }
 
@@ -85,28 +97,41 @@ void Renderer::renderSceneForExport(scene::SceneManager& scene, int cameraIndex,
   ofRectangle fullRect(0, 0, ofGetWidth(), ofGetHeight());
   camera->begin(fullRect);
 
+  // ========== MISE À JOUR DU CONTEXTE DE RENDU GLOBAL ==========
+  g_activeShaderManager = &shaderManager_;
+  g_activeViewMatrix = camera->getModelViewMatrix();
+  float aspectRatio = static_cast<float>(ofGetWidth()) / static_cast<float>(ofGetHeight());
+  g_activeProjectionMatrix = camera->getProjectionMatrix(aspectRatio);
+  g_activeCameraPosition = camera->getGlobalPosition();
+
   // Activer l'éclairage pour la perspective
   bool useLighting = lightingEnabled_ && (camera->getType() == scene::CameraType::PERSPECTIVE);
-  g_lightingActive = useLighting;
 
-  if (useLighting) {
+  // ========== SYSTÈME D'ÉCLAIRAGE : CUSTOM SHADERS vs LEGACY ==========
+  // IMPORTANT: g_lightingActive doit être vrai UNIQUEMENT pour le mode Legacy (ofLight)
+  // Sinon les primitives appliquent ofMaterial en plus du shader custom !
+  if (useLighting && !g_useCustomShaders) {
+    // Mode LEGACY (ofLight + ofMaterial - ancien système)
+    g_lightingActive = true;
     ofEnableLighting();
     keyLight_.enable();
     fillLight_.enable();
     rimLight_.enable();
+  } else {
+    // Mode Custom Shaders ou Flat : pas de ofLight/ofMaterial
+    g_lightingActive = false;
   }
+  // Note: Les shaders custom fonctionnent de manière indépendante via g_useCustomShaders
 
   // Dessiner grille + scène (toujours avec grille pour l'export)
   drawGrid3D();
   scene.draw();
 
-  // Désactiver l'éclairage
-  if (useLighting) {
-    keyLight_.disable();
-    fillLight_.disable();
-    rimLight_.disable();
-    ofDisableLighting();
-  }
+  // Désactiver l'éclairage SYSTÉMATIQUEMENT
+  keyLight_.disable();
+  fillLight_.disable();
+  rimLight_.disable();
+  ofDisableLighting();
 
   camera->end();
 }
@@ -121,20 +146,33 @@ void Renderer::renderViewport(const Viewport& viewport,
   // 2. Commencer le rendu avec la caméra du viewport
   viewport.camera->begin(viewport.rect);
 
+  // ========== MISE À JOUR DU CONTEXTE DE RENDU GLOBAL ==========
+  g_activeShaderManager = &shaderManager_;
+  g_activeViewMatrix = viewport.camera->getModelViewMatrix();
+  float aspectRatio = viewport.rect.width / viewport.rect.height;
+  g_activeProjectionMatrix = viewport.camera->getProjectionMatrix(aspectRatio);
+  g_activeCameraPosition = viewport.camera->getGlobalPosition();
+
   // ========== ÉCLAIRAGE CONDITIONNEL PAR TYPE DE CAMÉRA ==========
   // Perspective = avec éclairage (beau, réaliste)
   // Orthographiques (Top/Front/Right) = sans éclairage (flat, technique, plus rapide)
   bool useLighting = lightingEnabled_ && (viewport.camera->getType() == scene::CameraType::PERSPECTIVE);
 
-  // Mettre à jour la variable globale pour que les primitives sachent quoi faire
-  g_lightingActive = useLighting;
-
-  if (useLighting) {
+  // ========== SYSTÈME D'ÉCLAIRAGE : CUSTOM SHADERS vs LEGACY ==========
+  // IMPORTANT: g_lightingActive doit être vrai UNIQUEMENT pour le mode Legacy (ofLight)
+  // Sinon les primitives appliquent ofMaterial en plus du shader custom !
+  if (useLighting && !g_useCustomShaders) {
+    // Mode LEGACY (ofLight + ofMaterial - ancien système)
+    g_lightingActive = true;
     ofEnableLighting();
     keyLight_.enable();
     fillLight_.enable();
     rimLight_.enable();
+  } else {
+    // Mode Custom Shaders ou Flat : pas de ofLight/ofMaterial
+    g_lightingActive = false;
   }
+  // Note: Les shaders custom fonctionnent de manière indépendante via g_useCustomShaders
 
   // 4. Dessiner la scène complète
   if (viewport.showGrid) {
@@ -150,21 +188,18 @@ void Renderer::renderViewport(const Viewport& viewport,
 
   viewport.camera->end();
 
-  // 5. Désactiver l'éclairage (si on l'avait activé)
-  if (useLighting) {
-    keyLight_.disable();
-    fillLight_.disable();
-    rimLight_.disable();
-    ofDisableLighting();
-  }
+  // 5. Désactiver l'éclairage SYSTÉMATIQUEMENT (même si on ne l'a pas activé)
+  // Pour garantir qu'aucune lumière ne persiste entre les frames
+  keyLight_.disable();
+  fillLight_.disable();
+  rimLight_.disable();
+  ofDisableLighting();
 
-  // 4. Désactiver scissor test
+  // 6. Désactiver scissor test
   glDisable(GL_SCISSOR_TEST);
 
-  // 5. Dessiner bordure si viewport actif
-  if (viewport.isActive) {
-    drawViewportBorder(viewport);
-  }
+  // 5. Dessiner bordure pour tous les viewports
+  drawViewportBorder(viewport);
 }
 
 void Renderer::setupViewportGL(const Viewport& viewport) {
@@ -180,8 +215,14 @@ void Renderer::drawViewportBorder(const Viewport& viewport) {
   ofPushStyle();
   glDisable(GL_DEPTH_TEST);
 
-  ofSetColor(255, 150, 0); // Orange pour viewport actif
-  ofSetLineWidth(3);
+  // ✅ Couleur différente selon si le viewport est actif ou non
+  if (viewport.isActive) {
+    ofSetColor(255, 150, 0); // Orange pour viewport actif
+    ofSetLineWidth(3);
+  } else {
+    ofSetColor(80, 80, 80); // Gris foncé pour viewports inactifs
+    ofSetLineWidth(1);
+  }
   ofNoFill();
 
   ofDrawRectangle(viewport.rect);
@@ -306,6 +347,13 @@ void Renderer::setupLighting() {
   rimLight_.lookAt(glm::vec3(0, 0, 0));
   rimLight_.setDiffuseColor(ofColor(200, 200, 220));  // Blanc-bleu léger
   rimLight_.setSpecularColor(ofColor(150, 150, 150)); // Reflets moyens
+
+  // IMPORTANT: Désactiver explicitement toutes les lumières au démarrage !
+  // Elles ne seront activées que quand on passe en mode Legacy
+  keyLight_.disable();
+  fillLight_.disable();
+  rimLight_.disable();
+  ofDisableLighting();
 
   ofLogNotice("Renderer") << "Lighting configured: 3-point lighting (key + fill + rim)";
 }

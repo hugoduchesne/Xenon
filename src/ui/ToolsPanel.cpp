@@ -49,8 +49,8 @@ void ToolsPanel::setup() {
   createCubeBtn_.setup("Cube");
   createSphereBtn_.setup("Sphere");
 
-  // Setup lighting toggle (activé par défaut)
-  lightingToggle_.setup("Lighting Enabled", true);
+  // NOTE: Lighting toggle supprimé - maintenant géré par RenderPanel
+  // lightingToggle_.setup("Lighting Enabled", true);
 
   // Position buttons
   float yPos = 20;
@@ -127,8 +127,8 @@ void ToolsPanel::setup() {
   guiPanel_.add(&createCubeBtn_);
   guiPanel_.add(&createSphereBtn_);
 
-  // LIGHTING group
-  guiPanel_.add(&lightingToggle_);
+  // NOTE: LIGHTING group supprimé - maintenant géré par RenderPanel
+  // guiPanel_.add(&lightingToggle_);
 
   // Connect events
   selectToolBtn_.addListener(this, &ToolsPanel::onSelectTool);
@@ -152,7 +152,8 @@ void ToolsPanel::setup() {
   camLeftBtn_.addListener(this, &ToolsPanel::onCamLeft);
   camRightBtn_.addListener(this, &ToolsPanel::onCamRight);
 
-  lightingToggle_.addListener(this, &ToolsPanel::onLightingToggle);
+  // NOTE: Lighting listener supprimé - maintenant géré par RenderPanel
+  // lightingToggle_.addListener(this, &ToolsPanel::onLightingToggle);
 
   createRectBtn_.addListener(this, &ToolsPanel::onCreateRect);
   createEllipseBtn_.addListener(this, &ToolsPanel::onCreateEllipse);
@@ -335,14 +336,15 @@ void ToolsPanel::updateToolButtons(const std::string& activeTool) {
   scaleToolBtn_.setBackgroundColor(activeTool == "Scale" ? ofColor::green : ofColor::darkGreen);
 }
 
-void ToolsPanel::setLightingCallback(std::function<void(bool)> callback) {
-  lightingCallback_ = callback;
-}
+// NOTE: Lighting callback supprimé - maintenant géré par RenderPanel
+// void ToolsPanel::setLightingCallback(std::function<void(bool)> callback) {
+//   lightingCallback_ = callback;
+// }
 
-void ToolsPanel::onLightingToggle(bool& value) {
-  if (lightingCallback_) {
-    lightingCallback_(value);
-  }
-}
+// void ToolsPanel::onLightingToggle(bool& value) {
+//   if (lightingCallback_) {
+//     lightingCallback_(value);
+//   }
+// }
 
 } // namespace ui

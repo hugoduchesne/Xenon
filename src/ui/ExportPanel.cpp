@@ -12,10 +12,10 @@ namespace ui {
 ExportPanel::ExportPanel(float x, float y) : UIPanel("Export", x, y, 300, 600) {}
 
 void ExportPanel::setup() {
-  guiPanel_.setup("📹 Export Séquence", "", bounds_.x, bounds_.y);
+  guiPanel_.setup("📹 Export Sequence", "", bounds_.x, bounds_.y);
 
-  // --- Résolution ---
-  resolutionLabel_.setup("— Résolution —", "");
+  // --- Resolution ---
+  resolutionLabel_.setup("— Resolution —", "");
   guiPanel_.add(&resolutionLabel_);
 
   preset720pBtn_.setup("720p (1280x720)");
@@ -30,10 +30,10 @@ void ExportPanel::setup() {
   preset4kBtn_.addListener(this, &ExportPanel::onPreset4k);
   guiPanel_.add(&preset4kBtn_);
 
-  widthParam_.set("Largeur", 1920, 320, 7680);
+  widthParam_.set("Width", 1920, 320, 7680);
   guiPanel_.add(widthParam_);
 
-  heightParam_.set("Hauteur", 1080, 180, 4320);
+  heightParam_.set("Height", 1080, 180, 4320);
   guiPanel_.add(heightParam_);
 
   // --- Mode ---
@@ -44,7 +44,7 @@ void ExportPanel::setup() {
   guiPanel_.add(liveModeParam_);
 
   // --- Frame Range (Offline) / Duration (Live) ---
-  frameRangeLabel_.setup("— Paramètres —", "");
+  frameRangeLabel_.setup("— Parameters —", "");
   guiPanel_.add(&frameRangeLabel_);
 
   startFrameParam_.set("Start Frame", 0, 0, 10000);
@@ -53,7 +53,7 @@ void ExportPanel::setup() {
   endFrameParam_.set("End Frame", 120, 0, 10000);
   guiPanel_.add(endFrameParam_);
 
-  recordingDurationParam_.set("Durée (sec)", 5.0f, 0.5f, 60.0f);
+  recordingDurationParam_.set("Duration (sec)", 5.0f, 0.5f, 60.0f);
   guiPanel_.add(recordingDurationParam_);
 
   fpsParam_.set("FPS", 30, 1, 120);
@@ -69,22 +69,22 @@ void ExportPanel::setup() {
   supersamplingParam_.set("Supersampling", 1, 1, 4);
   guiPanel_.add(supersamplingParam_);
 
-  transparentBgParam_.set("Fond Transparent", false);
+  transparentBgParam_.set("Transparent Background", false);
   guiPanel_.add(transparentBgParam_);
 
   // --- Export Buttons ---
-  exportBtn_.setup("🎬 Exporter Séquence");
+  exportBtn_.setup("🎬 Export Sequence");
   exportBtn_.addListener(this, &ExportPanel::onExportClicked);
   guiPanel_.add(&exportBtn_);
 
-  cancelBtn_.setup("🛑 Annuler");
+  cancelBtn_.setup("🛑 Cancel");
   cancelBtn_.addListener(this, &ExportPanel::onCancelClicked);
   guiPanel_.add(&cancelBtn_);
 
-  progressLabel_.setup("Progression", "Prêt");
+  progressLabel_.setup("Progress", "Ready");
   guiPanel_.add(&progressLabel_);
 
-  ofLogNotice("ExportPanel") << "✅ Panel initialisé";
+  ofLogNotice("ExportPanel") << "✅ Panel initialized";
 }
 
 void ExportPanel::draw() {
@@ -101,13 +101,13 @@ void ExportPanel::updateProgress(int current, int total) {
 
   std::string progressText = "Frame " + std::to_string(current) + " / " + std::to_string(total) + " ("
                              + std::to_string(static_cast<int>((current * 100.0f) / total)) + "%)";
-  progressLabel_.setup("Progression", progressText);
+  progressLabel_.setup("Progress", progressText);
 }
 
 void ExportPanel::resetProgress() {
   currentFrame_ = 0;
   totalFrames_ = 0;
-  progressLabel_.setup("Progression", "Prêt");
+  progressLabel_.setup("Progress", "Ready");
 }
 
 void ExportPanel::setExporting(bool exporting) {

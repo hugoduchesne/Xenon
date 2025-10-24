@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "ShaderManager.h"
 #include "ViewportManager.h"
 #include "ofCamera.h"
 #include "ofColor.h"
@@ -30,9 +31,23 @@ class UIManager;
 
 namespace render {
 
-// Variable globale pour indiquer si l'éclairage est actuellement actif pendant le rendu
-// (utilisée par les primitives 3D pour choisir entre ofMaterial et ofSetColor)
+// ========== CONTEXTE DE RENDU GLOBAL ==========
+// Ces variables sont mises à jour par le Renderer pendant le rendu
+// et utilisées par les primitives 3D pour gérer l'éclairage correctement
+
+/// Indique si l'éclairage est actuellement actif
 extern bool g_lightingActive;
+
+/// Indique si on utilise les shaders custom (vs Legacy ofLight)
+extern bool g_useCustomShaders;
+
+/// Pointeur vers le ShaderManager actif (nullptr si non disponible)
+extern ShaderManager* g_activeShaderManager;
+
+/// Matrices de vue et projection de la caméra active
+extern glm::mat4 g_activeViewMatrix;
+extern glm::mat4 g_activeProjectionMatrix;
+extern glm::vec3 g_activeCameraPosition;
 
 /**
  * @class Renderer
@@ -123,6 +138,14 @@ public:
   }
 
   /**
+   * @brief Obtient le gestionnaire de shaders
+   * @return Référence au ShaderManager
+   */
+  ShaderManager& getShaderManager() {
+    return shaderManager_;
+  }
+
+  /**
    * @brief Dessine la grille 3D au sol (plan XY, Z=0)
    * @details Grille de 2000 unités, 40 divisions, avec axes colorés (R/G/B)
    */
@@ -146,9 +169,14 @@ private:
 
   // Système d'éclairage
   bool lightingEnabled_ = true;
+
+  // ========== LEGACY (ofLight - temporairement désactivé) ==========
   ofLight keyLight_;  // Lumière principale (key light)
   ofLight fillLight_; // Lumière de remplissage (fill light)
   ofLight rimLight_;  // Lumière de contour (rim/back light)
+
+  // ========== NOUVEAU SYSTÈME (Shaders personnalisés) ==========
+  ShaderManager shaderManager_;
 
   /**
    * @brief Rend un viewport individuel

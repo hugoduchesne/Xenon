@@ -31,8 +31,8 @@ public:
   // Callback pour contrôles caméra
   void setCameraControlCallback(std::function<void(const std::string&, int)> callback);
 
-  // Callback pour l'éclairage
-  void setLightingCallback(std::function<void(bool)> callback);
+  // NOTE: Lighting callback supprimé - maintenant géré par RenderPanel
+  // void setLightingCallback(std::function<void(bool)> callback);
 
 private:
   // Labels de groupe
@@ -78,15 +78,16 @@ private:
   ofxButton createCubeBtn_;
   ofxButton createSphereBtn_;
 
-  // Toggle éclairage
-  ofxToggle lightingToggle_;
+  // NOTE: Toggle éclairage supprimé - maintenant géré par RenderPanel
+  // ofxToggle lightingToggle_;
 
   // Callbacks
   std::function<void(const std::string&)> toolCallback_;
   std::function<void(const std::string&)> createObjectCallback_;
   std::function<void(int)> layoutCallback_;
   std::function<void(const std::string&, int)> cameraControlCallback_;
-  std::function<void(bool)> lightingCallback_;
+  // NOTE: Lighting callback supprimé
+  // std::function<void(bool)> lightingCallback_;
 
   // Event handlers
   void onSelectTool();
@@ -120,7 +121,8 @@ private:
   void onCamLeft();
   void onCamRight();
 
-  void onLightingToggle(bool& value);
+  // NOTE: Lighting handler supprimé
+  // void onLightingToggle(bool& value);
 
   void updateToolButtons(const std::string& activeTool);
 };

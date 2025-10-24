@@ -267,16 +267,11 @@ void SceneManager::update(float deltaTime) {
 void SceneManager::draw() {
   // Note: La transformation de la caméra est maintenant appliquée par Application::draw()
 
-  if (lightingEnabled_) {
-    setupLighting();
-  }
+  // NOTE: L'éclairage est maintenant géré centralement par Renderer
+  // (pas besoin d'activer/désactiver ici)
 
   for (auto& obj : objects_) {
     obj->draw();
-  }
-
-  if (lightingEnabled_) {
-    ofDisableLighting();
   }
 }
 
@@ -301,18 +296,16 @@ void SceneManager::updateObjectIndices() {
   // Cette méthode peut être étendue si nécessaire
 }
 
-void SceneManager::setupLighting() {
-  ofEnableLighting();
-
-  // Configurer les lumières
-  auto lights = getLights();
-  for (size_t i = 0; i < lights.size() && i < 8; ++i) { // OpenGL limite à 8 lumières
-    auto* light = lights[i];
-    if (light->isVisible()) {
-      // Configuration spécifique selon le type de lumière
-      // Cette partie nécessiterait une intégration plus poussée avec OpenGL
-    }
-  }
-}
+// DEPRECATED: L'éclairage est maintenant géré par Renderer, pas par SceneManager
+// void SceneManager::setupLighting() {
+//   ofEnableLighting();
+//   auto lights = getLights();
+//   for (size_t i = 0; i < lights.size() && i < 8; ++i) {
+//     auto* light = lights[i];
+//     if (light->isVisible()) {
+//       // Configuration spécifique selon le type de lumière
+//     }
+//   }
+// }
 
 } // namespace scene

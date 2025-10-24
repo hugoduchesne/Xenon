@@ -25,6 +25,7 @@
 #include "ui/AssetPanel.h"
 #include "ui/CompositeShapesPanel.h"
 #include "ui/ExportPanel.h"
+#include "ui/RenderPanel.h"
 #include "ui/UIManager.h"
 
 #include <vector>
@@ -113,6 +114,7 @@ private:
   std::shared_ptr<ui::AssetPanel> assetPanel_;
   std::shared_ptr<ui::ExportPanel> exportPanel_;
   std::shared_ptr<ui::CompositeShapesPanel> compositeShapesPanel_;
+  std::shared_ptr<ui::RenderPanel> renderPanel_;
 
   // Export séquence
   render::SequenceExporter sequenceExporter_;

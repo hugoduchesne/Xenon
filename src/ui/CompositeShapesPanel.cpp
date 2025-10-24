@@ -21,35 +21,35 @@ CompositeShapesPanel::CompositeShapesPanel(scene::SceneManager& sceneManager,
     , history_(history) {}
 
 void CompositeShapesPanel::setup() {
-  guiPanel_.setup("Formes Composées", "", bounds_.x, bounds_.y);
+  guiPanel_.setup("Composite Shapes", "", bounds_.x, bounds_.y);
   guiPanel_.setSize(bounds_.width, bounds_.height);
 
-  // --- Boutons de création ---
-  houseBtn_.setup("🏠 Maison");
+  // --- Creation Buttons ---
+  houseBtn_.setup("🏠 House");
   houseBtn_.addListener(this, &CompositeShapesPanel::onCreateHouse);
   guiPanel_.add(&houseBtn_);
 
-  treeBtn_.setup("🌲 Arbre");
+  treeBtn_.setup("🌲 Tree");
   treeBtn_.addListener(this, &CompositeShapesPanel::onCreateTree);
   guiPanel_.add(&treeBtn_);
 
-  stickmanBtn_.setup("😊 Bonhomme");
+  stickmanBtn_.setup("😊 Stickman");
   stickmanBtn_.addListener(this, &CompositeShapesPanel::onCreateStickman);
   guiPanel_.add(&stickmanBtn_);
 
-  carBtn_.setup("🚗 Voiture");
+  carBtn_.setup("🚗 Car");
   carBtn_.addListener(this, &CompositeShapesPanel::onCreateCar);
   guiPanel_.add(&carBtn_);
 
-  flowerBtn_.setup("🌸 Fleur");
+  flowerBtn_.setup("🌸 Flower");
   flowerBtn_.addListener(this, &CompositeShapesPanel::onCreateFlower);
   guiPanel_.add(&flowerBtn_);
 
   // --- Options ---
-  autoGroupParam_.set("Grouper automatiquement", true);
+  autoGroupParam_.set("Auto-group", true);
   guiPanel_.add(autoGroupParam_);
 
-  ofLogNotice("CompositeShapesPanel") << "✅ Panel initialisé";
+  ofLogNotice("CompositeShapesPanel") << "✅ Panel initialized";
 }
 
 void CompositeShapesPanel::draw() {
