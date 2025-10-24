@@ -7,11 +7,10 @@
 namespace scene {
 
 Camera::Camera(CameraType type, const std::string& name) : Object3D(name), ofCamera(), type_(type) {
-  // Configuration par défaut
-  setPosition3D(glm::vec3(0, 0, 500));
-
-  // Sync avec ofCamera
-  ofCamera::setPosition(glm::vec3(0, 0, 500));
+  // Configuration par défaut - position initiale
+  glm::vec3 defaultPos(0, 0, 500);
+  setPosition3D(defaultPos);
+  ofCamera::setPosition(defaultPos);
 
   // Setup projection
   if (type_ == CameraType::PERSPECTIVE) {
@@ -84,6 +83,9 @@ void Camera::setPosition(const glm::vec3& pos) {
 
   // Mettre à jour ofCamera (ofNode)
   ofCamera::setPosition(pos);
+
+  // Forcer la synchronisation pour s'assurer que les deux systèmes sont cohérents
+  syncOfCameraFromSceneNode();
 }
 
 // Note: getPosition() hérite de ofCamera::getPosition()
@@ -105,7 +107,17 @@ glm::quat Camera::getOrientationQuat() const {
 
 void Camera::syncOfCameraFromSceneNode() {
   // Synchroniser position
-  ofCamera::setPosition(Object3D::getPosition3D());
+  glm::vec3 object3DPos = Object3D::getPosition3D();
+  glm::vec3 ofCameraPos = ofCamera::getPosition();
+
+  // Log si les positions diffèrent
+  if (glm::length(object3DPos - ofCameraPos) > 0.1f) {
+    ofLogNotice("Camera::syncOfCameraFromSceneNode")
+        << "Syncing positions - Object3D: " << object3DPos.x << ", " << object3DPos.y << ", " << object3DPos.z
+        << " -> ofCamera: " << ofCameraPos.x << ", " << ofCameraPos.y << ", " << ofCameraPos.z;
+  }
+
+  ofCamera::setPosition(object3DPos);
 
   // Synchroniser orientation (depuis euler vers quaternion)
   glm::vec3 euler = Object3D::getRotation3D();
@@ -140,6 +152,9 @@ void Camera::lookAt(const glm::vec3& target) {
   glm::quat q = ofCamera::getOrientationQuat();
   glm::vec3 euler = glm::eulerAngles(q);
   Object3D::setRotation3D(euler);
+
+  // Forcer la synchronisation pour s'assurer que les deux systèmes sont cohérents
+  syncOfCameraFromSceneNode();
 }
 
 void Camera::orbit(const glm::vec3& center, float radius, float azimuth, float elevation) {
@@ -251,6 +266,10 @@ void Camera::begin(const ofRectangle& viewport) {
 
   // Appliquer matrice de vue
   ofSetMatrixMode(OF_MATRIX_MODELVIEW);
+
+  // Forcer la synchronisation avant d'appliquer la matrice de vue
+  syncOfCameraFromSceneNode();
+
   ofLoadMatrix(getModelViewMatrix());
 }
 

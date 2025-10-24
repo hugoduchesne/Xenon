@@ -186,7 +186,7 @@ void UIManager::setupDefaultLayout() {
   }
 
   if (panels_.find("Properties") != panels_.end()) {
-    panels_["Properties"]->setPosition(ofGetWidth() - 250, 10);
+    panels_["Properties"]->setPosition(ofGetWidth() - 420, 10);
     panels_["Properties"]->setSize(240, 400);
   }
 

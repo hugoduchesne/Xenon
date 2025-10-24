@@ -85,6 +85,8 @@ void ExportPanel::setup() {
   guiPanel_.add(&progressLabel_);
 
   ofLogNotice("ExportPanel") << "✅ Panel initialized";
+
+  guiPanel_.minimize();
 }
 
 void ExportPanel::draw() {

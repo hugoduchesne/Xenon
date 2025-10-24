@@ -50,9 +50,8 @@ void RenderPanel::setup() {
   classicLabel_.setup("— Classic Parameters —", "");
   guiPanel_.add(&classicLabel_);
 
-  lightDirParam_.set(
-      "Light Direction", glm::vec3(-0.3f, -1.0f, -0.2f), glm::vec3(-2, -2, -2), glm::vec3(2, 2, 2));
-  guiPanel_.add(lightDirParam_);
+  // lightDirParam_.set("Light Direction", glm::vec3(-0.3f, -1.0f, -0.2f), glm::vec3(-2, -2, -2), glm::vec3(2,
+  // 2, 2)); guiPanel_.add(lightDirParam_);
 
   lightColorParam_.set("Light Color", ofColor(255, 255, 255));
   guiPanel_.add(lightColorParam_);
@@ -67,7 +66,7 @@ void RenderPanel::setup() {
   guiPanel_.add(rimStrengthParam_);
 
   // Listeners pour mettre à jour le shader en temps réel
-  lightDirParam_.addListener(this, &RenderPanel::onLightDirChanged);
+  // lightDirParam_.addListener(this, &RenderPanel::onLightDirChanged);
   lightColorParam_.addListener(this, &RenderPanel::onLightColorChanged);
   skyColorParam_.addListener(this, &RenderPanel::onSkyColorChanged);
   groundColorParam_.addListener(this, &RenderPanel::onGroundColorChanged);
@@ -232,7 +231,7 @@ void RenderPanel::updateUIFromShaderManager() {
   const auto& config = renderer_->getShaderManager().getClassicConfig();
 
   // Mettre à jour les paramètres UI (sans déclencher les listeners)
-  lightDirParam_.setWithoutEventNotifications(config.lightDir);
+  // lightDirParam_.setWithoutEventNotifications(config.lightDir);
 
   ofColor lightCol(config.lightColor.r * 255, config.lightColor.g * 255, config.lightColor.b * 255);
   lightColorParam_.setWithoutEventNotifications(lightCol);
@@ -253,7 +252,7 @@ void RenderPanel::applyUIToShaderManager() {
   auto& config = renderer_->getShaderManager().getClassicConfig();
 
   // Appliquer les valeurs UI au ShaderManager
-  config.lightDir = glm::normalize(lightDirParam_.get());
+  // config.lightDir = glm::normalize(lightDirParam_.get());
 
   auto lightCol = lightColorParam_.get();
   config.lightColor = glm::vec3(lightCol.r / 255.0f, lightCol.g / 255.0f, lightCol.b / 255.0f);

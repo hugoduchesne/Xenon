@@ -70,9 +70,7 @@ void AssetPanel::setup() {
   ofLogNotice("AssetPanel") << "✅ Panel Assets initialisé";
 }
 
-void AssetPanel::update() {
-  // Pas besoin de mise à jour continue
-}
+void AssetPanel::update() {}
 
 void AssetPanel::draw() {
   if (!visible_) {
@@ -237,14 +235,8 @@ void AssetPanel::drawTextureList() {
     auto& tex = textures_[i];
 
     float y = startY + i * (itemHeight + padding);
-    bool isSelected = (static_cast<int>(i) == selectedTextureIndex_);
 
-    // Dessiner fond
-    if (isSelected) {
-      ofSetColor(80, 120, 200); // Bleu sélection
-    } else {
-      ofSetColor(60, 60, 60); // Gris foncé
-    }
+    ofSetColor(60, 60, 60); // Gris foncé
     ofDrawRectangle(bounds_.x, y, bounds_.width, itemHeight);
 
     // Dessiner miniature (simple carré avec texture)
@@ -308,14 +300,8 @@ void AssetPanel::drawModelList() {
     std::string fileName = (lastSlash != std::string::npos) ? path.substr(lastSlash + 1) : path;
 
     float y = startY + i * (itemHeight + padding);
-    bool isSelected = (static_cast<int>(i) == selectedModelIndex_);
 
-    // Dessiner fond
-    if (isSelected) {
-      ofSetColor(80, 120, 200); // Bleu sélection
-    } else {
-      ofSetColor(60, 60, 60); // Gris foncé
-    }
+    ofSetColor(60, 60, 60); // Gris foncé
     ofDrawRectangle(bounds_.x, y, bounds_.width, itemHeight);
 
     // Dessiner icône (simple cube 3D)

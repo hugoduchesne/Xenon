@@ -149,42 +149,42 @@ void CameraController::setViewPreset(ViewPreset view) {
   glm::vec3 upVector = glm::vec3(0, 1, 0); // Up par défaut
 
   switch (view) {
-  case ViewPreset::Top:
+  case ViewPreset::Front: // front
     newPos = target_ + glm::vec3(0, distance_, 0);
     upVector = glm::vec3(0, 0, -1);
     azimuth_ = 0.0f;
     elevation_ = 0.0f;
     break;
 
-  case ViewPreset::Bottom:
+  case ViewPreset::Back: // back
     newPos = target_ + glm::vec3(0, -distance_, 0);
     upVector = glm::vec3(0, 0, 1);
     azimuth_ = glm::radians(180.0f);
     elevation_ = 0.0f;
     break;
 
-  case ViewPreset::Front:
+  case ViewPreset::Bottom: // bottom
     newPos = target_ + glm::vec3(0, 0, distance_);
     upVector = glm::vec3(0, 1, 0);
     azimuth_ = 0.0f;
     elevation_ = glm::radians(-90.0f);
     break;
 
-  case ViewPreset::Back:
+  case ViewPreset::Top: // top
     newPos = target_ + glm::vec3(0, 0, -distance_);
     upVector = glm::vec3(0, -1, 0);
     azimuth_ = 0.0f;
     elevation_ = glm::radians(90.0f);
     break;
 
-  case ViewPreset::Right:
+  case ViewPreset::Left: // left
     newPos = target_ + glm::vec3(distance_, 0, 0);
     upVector = glm::vec3(0, 1, 0);
     azimuth_ = glm::radians(90.0f);
     elevation_ = 0.0f;
     break;
 
-  case ViewPreset::Left:
+  case ViewPreset::Right: // right
     newPos = target_ + glm::vec3(-distance_, 0, 0);
     upVector = glm::vec3(0, 1, 0);
     azimuth_ = glm::radians(-90.0f);

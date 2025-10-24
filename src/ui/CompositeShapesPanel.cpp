@@ -14,7 +14,7 @@ CompositeShapesPanel::CompositeShapesPanel(scene::SceneManager& sceneManager,
                                            scene::SelectionManager& selectionManager,
                                            scene::GroupManager& groupManager,
                                            editor::History& history)
-    : UIPanel("Formes Composées", 750, 420, 220, 400)
+    : UIPanel("Formes Composées", ofGetWidth() - 630, 10, 200, 400)
     , sceneManager_(sceneManager)
     , selectionManager_(selectionManager)
     , groupManager_(groupManager)
@@ -48,6 +48,7 @@ void CompositeShapesPanel::setup() {
   // --- Options ---
   autoGroupParam_.set("Auto-group", true);
   guiPanel_.add(autoGroupParam_);
+  guiPanel_.minimize();
 
   ofLogNotice("CompositeShapesPanel") << "✅ Panel initialized";
 }

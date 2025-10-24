@@ -117,7 +117,7 @@ void Application::setupUI() {
   uiManager_.setup();
 
   // Créer et initialiser l'AssetPanel avec le ResourceCache
-  assetPanel_ = std::make_shared<ui::AssetPanel>(480, 10, 250, 400);
+  assetPanel_ = std::make_shared<ui::AssetPanel>(220, 10, 200, 400);
   assetPanel_->setupWithCache(resourceCache_);
   assetPanel_->setup();
 
@@ -226,7 +226,7 @@ void Application::setupUI() {
   uiManager_.addPanel(assetPanel_);
 
   // Créer et initialiser l'ExportPanel
-  exportPanel_ = std::make_shared<ui::ExportPanel>(750, 10);
+  exportPanel_ = std::make_shared<ui::ExportPanel>(430, 10);
   exportPanel_->setup();
 
   // Callback : exporter séquence
@@ -277,7 +277,7 @@ void Application::setupUI() {
   uiManager_.addPanel(compositeShapesPanel_);
 
   // Créer et initialiser le RenderPanel (contrôle de l'éclairage et des shaders)
-  renderPanel_ = std::make_shared<ui::RenderPanel>(1090, 10, &renderer_);
+  renderPanel_ = std::make_shared<ui::RenderPanel>(ofGetWidth() - 210, 10, &renderer_);
   renderPanel_->setup();
 
   // Ajouter le RenderPanel au UIManager
@@ -317,7 +317,7 @@ void Application::setupUI() {
     });
 
     toolsPanel->setCreateObjectCallback([this](const std::string& objectType) {
-      glm::vec2 centerPos(ofGetWidth() / 2, ofGetHeight() / 2);
+      glm::vec2 centerPos(0, 0);
       sceneFactory_.createObject(objectType, centerPos);
     });
 
