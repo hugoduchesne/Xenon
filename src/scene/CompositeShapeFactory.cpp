@@ -6,6 +6,7 @@
 #include "CompositeShapeFactory.h"
 
 #include "ofLog.h"
+#include "ofConstants.h"
 #include "primitives/2d/Ellipse2D.h"
 #include "primitives/2d/Rectangle2D.h"
 #include "primitives/2d/Triangle2D.h"
@@ -195,7 +196,7 @@ CompositeShapeFactory::createFlower(SceneManager& sceneManager, const glm::vec3&
   const ofColor petalColor(255, 105, 180); // Rose vif
 
   for (int i = 0; i < 5; ++i) {
-    float angle = (i * 72.0f) * (M_PI / 180.0f); // 72° entre chaque pétale
+    float angle = (i * 72.0f) * (PI / 180.0f); // 72° entre chaque pétale
     float x = distance * std::cos(angle);
     float y = -distance * std::sin(angle); // Y inversé (coordonnées écran)
 

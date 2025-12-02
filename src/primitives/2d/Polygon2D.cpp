@@ -1,5 +1,6 @@
 #include "Polygon2D.h"
 
+#include "ofConstants.h"
 #include "ofGraphics.h"
 #include "ofMesh.h"
 #include "ofPath.h"
@@ -36,7 +37,7 @@ void Polygon2D::drawPolygon() const {
   vertices.reserve(numSides_);
 
   for (int i = 0; i < numSides_; ++i) {
-    float angle = (i * 2.0f * M_PI / numSides_) - M_PI / 2.0f; // Commence en haut
+    float angle = (i * 2.0f * PI / numSides_) - PI / 2.0f; // Commence en haut
     float x = radius_ * cos(angle);
     float y = radius_ * sin(angle);
     vertices.push_back(glm::vec2(x, y));
@@ -125,7 +126,7 @@ scene::Bounds2D Polygon2D::boundsWorld2D() const {
   scene::Bounds2D worldBounds;
 
   for (int i = 0; i < numSides_; ++i) {
-    float angle = (i * 2.0f * M_PI / numSides_) - M_PI / 2.0f;
+    float angle = (i * 2.0f * PI / numSides_) - PI / 2.0f;
 
     // Point sur le contour du polygone dans l'espace local (sans scale manuel)
     glm::vec2 localPoint(radius_ * cos(angle), radius_ * sin(angle));

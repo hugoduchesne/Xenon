@@ -1,5 +1,6 @@
 #include "CameraController.h"
 
+#include "ofConstants.h"
 #include <algorithm>
 #include <cmath>
 
@@ -51,7 +52,7 @@ void CameraController::syncFromCamera() {
 
   // Normaliser azimuth entre 0 et 2π
   if (azimuth_ < 0.0f)
-    azimuth_ += 2.0f * M_PI;
+    azimuth_ += 2.0f * PI;
 
   // Elevation (angle vertical)
   // asin(y) donne l'angle depuis le plan XZ
@@ -72,9 +73,9 @@ void CameraController::orbit(float deltaAzimuth, float deltaElevation) {
 
   // Normaliser azimuth entre 0 et 2π
   while (azimuth_ < 0.0f)
-    azimuth_ += 2.0f * M_PI;
-  while (azimuth_ > 2.0f * M_PI)
-    azimuth_ -= 2.0f * M_PI;
+    azimuth_ += 2.0f * PI;
+  while (azimuth_ > 2.0f * PI)
+    azimuth_ -= 2.0f * PI;
 
   // Limiter elevation à ±89° pour éviter le gimbal lock
   const float maxElevation = glm::radians(89.0f);

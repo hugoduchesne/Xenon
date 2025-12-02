@@ -1,5 +1,6 @@
 #include "Star2D.h"
 
+#include "ofConstants.h"
 #include "ofGraphics.h"
 #include "ofMesh.h"
 #include "ofPath.h"
@@ -36,7 +37,7 @@ void Star2D::drawStar() const {
   vertices.reserve(numBranches_ * 2);
 
   for (int i = 0; i < numBranches_ * 2; ++i) {
-    float angle = (i * M_PI / numBranches_) - M_PI / 2.0f; // Commence en haut
+    float angle = (i * PI / numBranches_) - PI / 2.0f; // Commence en haut
     float radius = (i % 2 == 0) ? outerRadius_ : innerRadius_;
 
     float x = radius * cos(angle);
@@ -148,7 +149,7 @@ scene::Bounds2D Star2D::boundsWorld2D() const {
   scene::Bounds2D worldBounds;
 
   for (int i = 0; i < numBranches_ * 2; ++i) {
-    float angle = (i * M_PI / numBranches_) - M_PI / 2.0f;
+    float angle = (i * PI / numBranches_) - PI / 2.0f;
     float radius = (i % 2 == 0) ? outerRadius_ : innerRadius_;
 
     // Point sur le contour de l'étoile dans l'espace local (sans scale manuel)

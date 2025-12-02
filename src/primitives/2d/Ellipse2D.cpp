@@ -1,5 +1,6 @@
 #include "Ellipse2D.h"
 
+#include "ofConstants.h"
 #include "ofGraphics.h"
 #include "ofMesh.h"
 
@@ -103,7 +104,7 @@ scene::Bounds2D Ellipse2D::boundsWorld2D() const {
   // Échantillonner 32 points sur le contour de l'ellipse
   const int numSamples = 32;
   for (int i = 0; i < numSamples; ++i) {
-    float angle = (i * 2.0f * M_PI) / numSamples;
+    float angle = (i * TWO_PI) / numSamples;
 
     // Point sur le contour de l'ellipse dans l'espace local (sans scale manuel)
     glm::vec2 localPoint(radiusX_ * cos(angle), radiusY_ * sin(angle));
