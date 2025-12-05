@@ -256,6 +256,7 @@
     <ClCompile Include="src\render\SequenceExporter.cpp" />
     <ClCompile Include="src\render\ShaderManager.cpp" />
     <ClCompile Include="src\render\Texture.cpp" />
+    <ClCompile Include="src\render\TextureProcessor.cpp" />
     <ClCompile Include="src\render\Variant.cpp" />
     <ClCompile Include="src\render\VariantManager.cpp" />
     <ClCompile Include="src\render\ViewportManager.cpp" />
@@ -340,6 +341,7 @@
     <ClInclude Include="src\render\SequenceExporter.h" />
     <ClInclude Include="src\render\ShaderManager.h" />
     <ClInclude Include="src\render\Texture.h" />
+    <ClInclude Include="src\render\TextureProcessor.h" />
     <ClInclude Include="src\render\Variant.h" />
     <ClInclude Include="src\render\VariantManager.h" />
     <ClInclude Include="src\render\ViewportManager.h" />
@@ -486,6 +488,10 @@
       <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64' or '$(Configuration)|$(Platform)'=='Debug|ARM64' or '$(Configuration)|$(Platform)'=='Debug|ARM64EC'">/D_DEBUG %(AdditionalOptions)</AdditionalOptions>
       <AdditionalIncludeDirectories>$(OF_ROOT)\libs\openFrameworksCompiled\project\vs</AdditionalIncludeDirectories>
     </ResourceCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="bin\data\shaders\tonemap.frag" />
+    <None Include="bin\data\shaders\tonemap.vert" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ProjectExtensions>

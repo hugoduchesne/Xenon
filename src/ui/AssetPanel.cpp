@@ -99,6 +99,10 @@ void AssetPanel::setImageGridCallback(
   imageGridCallback_ = cb;
 }
 
+void AssetPanel::setTextureImportedCallback(std::function<void(std::shared_ptr<render::Texture>)> cb) {
+  textureImportedCallback_ = cb;
+}
+
 void AssetPanel::onCreateGridClicked() {
   if (ignoreFirstClickGrid_) {
     ignoreFirstClickGrid_ = false;
@@ -160,7 +164,15 @@ void AssetPanel::onImportImageClicked() {
     // Sélectionner automatiquement la nouvelle texture
     selectedTextureIndex_ = static_cast<int>(textures_.size()) - 1;
 
-    // Appeler le callback
+    // ✨ NOUVEAU : Appeler le callback de post-processing (génération des filtres)
+    if (textureImportedCallback_) {
+      textureImportedCallback_(texture);
+    }
+
+    // Rafraîchir à nouveau la liste pour inclure les textures filtrées
+    refreshTextureList();
+
+    // Appeler le callback de sélection
     if (textureSelectCallback_) {
       textureSelectCallback_(texture);
     }

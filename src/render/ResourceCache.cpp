@@ -146,4 +146,14 @@ bool ResourceCache::removeModel(const std::string& path) {
   return false;
 }
 
+bool ResourceCache::addTexture(const std::string& key, std::shared_ptr<Texture> texture) {
+  if (!texture) return false;
+  if (textures_.find(key) != textures_.end()) {
+    return false;
+  }
+  textures_[key] = texture;
+  ofLogNotice("ResourceCache") << "✅ Texture ajoutée au cache (procedural): " << key;
+  return true;
+}
+
 } // namespace render

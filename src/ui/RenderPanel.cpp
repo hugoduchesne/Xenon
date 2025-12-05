@@ -72,6 +72,18 @@ void RenderPanel::setup() {
   groundColorParam_.addListener(this, &RenderPanel::onGroundColorChanged);
   rimStrengthParam_.addListener(this, &RenderPanel::onRimStrengthChanged);
 
+  // ========== POST-PROCESSING (TONE MAPPING) ==========
+  postProcessLabel_.setup("— Post-Processing —", "");
+  guiPanel_.add(&postProcessLabel_);
+
+  toneMappingToggle_.setup("Enable Tone Mapping", false);
+  toneMappingToggle_.addListener(this, &RenderPanel::onToneMappingToggle);
+  guiPanel_.add(&toneMappingToggle_);
+
+  toneMappingExposureParam_.set("Exposure", 1.0f, 0.1f, 4.0f);
+  toneMappingExposureParam_.addListener(this, &RenderPanel::onToneMappingExposureChanged);
+  guiPanel_.add(toneMappingExposureParam_);
+
   // ========== PRESETS ==========
   presetsLabel_.setup("— Presets —", "");
   guiPanel_.add(&presetsLabel_);
@@ -286,6 +298,22 @@ void RenderPanel::onGroundColorChanged(ofColor& value) {
 
 void RenderPanel::onRimStrengthChanged(float& value) {
   applyUIToShaderManager();
+}
+
+// ========== TONE MAPPING CALLBACKS ==========
+
+void RenderPanel::onToneMappingToggle(bool& value) {
+  if (renderer_) {
+    renderer_->setToneMappingEnabled(value);
+    ofLogNotice("RenderPanel") << "Tone Mapping: " << (value ? "ON" : "OFF");
+  }
+}
+
+void RenderPanel::onToneMappingExposureChanged(float& value) {
+  if (renderer_) {
+    renderer_->setToneMappingExposure(value);
+    ofLogVerbose("RenderPanel") << "Tone Mapping Exposure: " << value;
+  }
 }
 
 } // namespace ui

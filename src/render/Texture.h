@@ -128,6 +128,11 @@ public:
     return texture_;
   }
 
+  // Mutable access for procedural texture generation (use with care)
+  ofTexture& getMutableOFTexture() {
+    return texture_;
+  }
+
   /**
    * @brief Teste si la texture est valide
    * @return true si la texture a été chargée avec succès

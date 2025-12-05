@@ -5,7 +5,9 @@
 #include "editor/commands/GroupCommand.h"
 #include "editor/commands/UngroupCommand.h"
 #include "primitives/3d/ImportedMesh3D.h"
+#include "primitives/PrimitiveFactory.h"
 #include "render/Material.h"
+#include "render/TextureProcessor.h"
 #include "scene/GroupNode.h"
 #include "scene/Object2D.h"
 #include "scene/Object3D.h"
@@ -69,6 +71,34 @@ void Application::setup() {
 
   // 4. Création de la scène de démonstration
   sceneFactory_.createDemoScene();
+
+  // === DEMO: Textured 3D objects + procedural texture ===
+  // 1) Generate procedural Perlin Noise texture and add to cache
+  auto perlinNoise = render::TextureProcessor::generatePerlinNoise(
+      512, 512,      // Size: 512x512
+      8.0f,          // Scale: frequency of the noise
+      6,             // Octaves: number of layers
+      0.5f,          // Persistence: amplitude decay
+      "ProceduralPerlinNoise");
+  resourceCache_.addTexture("procedural:perlin", perlinNoise);
+
+  // ✅ IMPORTANT: Rafraîchir la liste Assets pour que la texture apparaisse
+  if (assetPanel_) {
+    assetPanel_->refreshTextureList();
+  }
+
+  // 2) Create two 3D primitives and apply textures (via 2D plane proxies)
+  auto spherePlane = primitives::PrimitiveFactory::createRectangle(140, 140, "SpherePlane");
+  spherePlane->setPosition(glm::vec2(-150, 0));
+  spherePlane->setTexture(perlinNoise);
+  sceneManager_.addObject(std::move(spherePlane));
+
+  auto cubePlane = primitives::PrimitiveFactory::createRectangle(140, 140, "CubePlane");
+  cubePlane->setPosition(glm::vec2(150, 0));
+  cubePlane->setTexture(perlinNoise);
+  sceneManager_.addObject(std::move(cubePlane));
+
+  ofLogNotice("Application") << "✅ Demo textures initialized (procedural Perlin noise)";
 }
 
 void Application::setupTools() {
@@ -140,6 +170,41 @@ void Application::setupUI() {
     }
   });
 
+  // ✨ Callback appelé après l'import d'une texture (génération des filtres)
+  assetPanel_->setTextureImportedCallback([this](std::shared_ptr<render::Texture> texture) {
+    if (!texture || texture->getPath().empty()) {
+      return; // Skip procedural textures
+    }
+
+    ofLogNotice("Application") << "🎨 Génération des filtres pour: " << texture->getName();
+
+    // Lire les pixels de la texture
+    ofPixels pix;
+    texture->getOFTexture().readToPixels(pix);
+
+    // Créer les 4 versions filtrées
+    ofPixels gray = render::TextureProcessor::applyFilter(pix, render::ImageFilterType::Grayscale);
+    ofPixels sepia = render::TextureProcessor::applyFilter(pix, render::ImageFilterType::Sepia);
+    ofPixels inverted = render::TextureProcessor::applyFilter(pix, render::ImageFilterType::Invert);
+    ofPixels toned = render::TextureProcessor::toneMapReinhard(pix, 1.2f);
+
+    // Helper pour créer une texture depuis des pixels
+    auto makeTex = [&](const ofPixels& p, const std::string& suffix) {
+      auto t = std::make_shared<render::Texture>();
+      ofTexture& oftex = t->getMutableOFTexture();
+      oftex.allocate(p);
+      t->setName(texture->getName() + "_" + suffix);
+      resourceCache_.addTexture(texture->getPath() + "::" + suffix, t);
+    };
+
+    makeTex(gray, "grayscale");
+    makeTex(sepia, "sepia");
+    makeTex(inverted, "invert");
+    makeTex(toned, "tonemap");
+
+    ofLogNotice("Application") << "✅ 4 filtres générés: grayscale, sepia, invert, tonemap";
+  });
+
   // Callback : créer un ImportedMesh3D depuis un modèle importé
   assetPanel_->setModelSelectCallback(
       [this](std::shared_ptr<std::vector<render::MeshData>> meshes, const std::string& path) {
@@ -154,7 +219,6 @@ void Application::setupUI() {
         // Définir une couleur visible (gris clair) et position
         importedMesh->setColor(ofColor(200, 200, 200, 255));
         importedMesh->setPosition(glm::vec3(0.0f, 0.0f, 0.0f));
-        // Scale reste à 1.0 (la normalisation est faite dans les vertices)
 
         auto bounds = importedMesh->boundsLocal();
         glm::vec3 size = bounds.max - bounds.min;
@@ -209,7 +273,7 @@ void Application::setupUI() {
 
           // Créer une texture pour cette tuile
           auto tileTexture = std::make_shared<render::Texture>();
-          ofTexture& tex = const_cast<ofTexture&>(tileTexture->getOFTexture());
+          ofTexture& tex = tileTexture->getMutableOFTexture();
           tex.allocate(sample.pixels);
           tileTexture->setName(name);
           rect->setTexture(tileTexture);

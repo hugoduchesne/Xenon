@@ -101,6 +101,19 @@ public:
    */
   void setImageGridCallback(std::function<void(std::shared_ptr<render::Texture>, int, int, float)> cb);
 
+  /**
+   * @brief Définit le callback appelé après l'import d'une texture
+   * @param cb Callback(texture) appelé juste après le chargement
+   * @details Permet de faire du post-processing (filtres, etc.)
+   */
+  void setTextureImportedCallback(std::function<void(std::shared_ptr<render::Texture>)> cb);
+
+  /**
+   * @brief Rafraîchit la liste des textures depuis le cache
+   * @details Utilisé pour mettre à jour l'UI après ajout de textures procédurales
+   */
+  void refreshTextureList();
+
 private:
   /**
    * @brief Référence vers le cache de ressources
@@ -166,6 +179,11 @@ private:
    */
   std::function<void(std::shared_ptr<render::Texture>, int, int, float)> imageGridCallback_;
 
+  /**
+   * @brief Callback appelé après l'import d'une texture (pour post-processing)
+   */
+  std::function<void(std::shared_ptr<render::Texture>)> textureImportedCallback_;
+
   // === Méthodes internes ===
 
   /**
@@ -191,11 +209,6 @@ private:
    * @details Affiche chaque modèle avec son nom
    */
   void drawModelList();
-
-  /**
-   * @brief Rafraîchit la liste des textures depuis le cache
-   */
-  void refreshTextureList();
 
   /**
    * @brief Rafraîchit la liste des modèles depuis le cache

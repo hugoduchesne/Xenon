@@ -82,25 +82,29 @@ void ViewportManager::setupLayoutQuad() {
   int halfW = windowWidth_ / 2;
   int halfH = windowHeight_ / 2;
 
-  // Top-left : Perspective (en coordonnées OpenGL : bas-gauche)
+  // OpenGL Y=0 est EN BAS de l'écran, mais on veut afficher logiquement :
+  // TOP-LEFT (écran) = Y élevé (OpenGL Y=halfH à windowHeight)
+  // BOTTOM-LEFT (écran) = Y bas (OpenGL Y=0 à halfH)
+
+  // Top-left : Perspective (coordonnées OpenGL : Y=halfH, écran : en haut à gauche)
   viewports_[0].rect = ofRectangle(0, halfH, halfW, halfH);
   viewports_[0].camera = cameras_[0];
   viewports_[0].showGrid = true;
   viewports_[0].showGizmos = true;
 
-  // Top-right : Top view (en coordonnées OpenGL : bas-droite)
+  // Top-right : Top view (coordonnées OpenGL : Y=halfH, écran : en haut à droite)
   viewports_[1].rect = ofRectangle(halfW, halfH, halfW, halfH);
   viewports_[1].camera = cameras_[1];
   viewports_[1].showGrid = true;
   viewports_[1].showGizmos = true;
 
-  // Bottom-left : Front view (en coordonnées OpenGL : haut-gauche)
+  // Bottom-left : Front view (coordonnées OpenGL : Y=0, écran : en bas à gauche)
   viewports_[2].rect = ofRectangle(0, 0, halfW, halfH);
   viewports_[2].camera = cameras_[2];
   viewports_[2].showGrid = true;
   viewports_[2].showGizmos = true;
 
-  // Bottom-right : Right view (en coordonnées OpenGL : haut-droite)
+  // Bottom-right : Right view (coordonnées OpenGL : Y=0, écran : en bas à droite)
   viewports_[3].rect = ofRectangle(halfW, 0, halfW, halfH);
   viewports_[3].camera = cameras_[3];
   viewports_[3].showGrid = true;

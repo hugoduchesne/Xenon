@@ -79,6 +79,11 @@ private:
   ofParameter<ofColor> groundColorParam_;
   ofParameter<float> rimStrengthParam_;
 
+  // --- Post-Processing (Tone Mapping) ---
+  ofxLabel postProcessLabel_;
+  ofxToggle toneMappingToggle_;
+  ofParameter<float> toneMappingExposureParam_;
+
   // --- Presets Classic ---
   ofxLabel presetsLabel_;
   ofxButton presetDefaultBtn_;
@@ -104,6 +109,10 @@ private:
   void onPresetDefault();
   void onPresetSoft();
   void onPresetDramatic();
+
+  // Callbacks pour tone mapping
+  void onToneMappingToggle(bool& value);
+  void onToneMappingExposureChanged(float& value);
 
   // Callbacks pour les paramètres Classic (temps réel)
   void onLightDirChanged(glm::vec3& value);

@@ -36,6 +36,44 @@ void Renderer::setup(const std::array<scene::Camera*, 4>& cameras, int windowWid
   // Initialiser en mode Quad par défaut
   viewportManager_.setLayout(ViewportManager::Layout::Quad, windowWidth_, windowHeight_, cameras_);
 
+  // === POST-PROCESSING: Tone Mapping ===
+  // 1. Initialiser le FBO pour capturer le rendu (format HDR)
+  ofFbo::Settings fboSettings;
+  fboSettings.width = windowWidth;
+  fboSettings.height = windowHeight;
+  fboSettings.internalformat = GL_RGBA16F; // 16-bit float pour HDR
+  fboSettings.textureTarget = GL_TEXTURE_2D;
+  fboSettings.minFilter = GL_LINEAR;
+  fboSettings.wrapModeHorizontal = GL_CLAMP_TO_EDGE;
+  fboSettings.wrapModeVertical = GL_CLAMP_TO_EDGE;
+  fboSettings.useDepth = true;
+  fboSettings.useStencil = false;
+  
+  sceneFbo_.allocate(fboSettings);
+  sceneFbo_.begin();
+  ofClear(0, 0, 0, 255);
+  sceneFbo_.end();
+
+  // 2. Charger le shader de tone mapping
+  bool shaderLoaded = toneMappingShader_.load("shaders/tonemap");
+  if (!shaderLoaded) {
+    ofLogError("Renderer") << "❌ Failed to load tone mapping shader";
+  } else {
+    ofLogNotice("Renderer") << "✅ Tone mapping shader loaded";
+  }
+
+  // 3. Créer un mesh fullscreen pour le post-process
+  // ⚠️ IMPORTANT: Le quad doit être dessiné À L'ENVERS en Y pour compenser l'inversion du FBO
+  fullscreenQuad_.setMode(OF_PRIMITIVE_TRIANGLE_STRIP);
+  fullscreenQuad_.addVertex(glm::vec3(-1, -1, 0));  // Bottom-left
+  fullscreenQuad_.addTexCoord(glm::vec2(0, 1));      // Y inversé pour FBO
+  fullscreenQuad_.addVertex(glm::vec3(1, -1, 0));   // Bottom-right
+  fullscreenQuad_.addTexCoord(glm::vec2(1, 1));      // Y inversé pour FBO
+  fullscreenQuad_.addVertex(glm::vec3(-1, 1, 0));   // Top-left
+  fullscreenQuad_.addTexCoord(glm::vec2(0, 0));      // Y inversé pour FBO
+  fullscreenQuad_.addVertex(glm::vec3(1, 1, 0));    // Top-right
+  fullscreenQuad_.addTexCoord(glm::vec2(1, 0));      // Y inversé pour FBO
+
   ofLogNotice("Renderer") << "Renderer setup: " << windowWidth_ << "x" << windowHeight_;
 }
 
@@ -43,6 +81,20 @@ void Renderer::resize(int width, int height) {
   windowWidth_ = width;
   windowHeight_ = height;
   viewportManager_.resize(width, height);
+
+  // Réallouer le FBO à la nouvelle taille
+  ofFbo::Settings fboSettings;
+  fboSettings.width = width;
+  fboSettings.height = height;
+  fboSettings.internalformat = GL_RGBA16F;
+  fboSettings.textureTarget = GL_TEXTURE_2D;
+  fboSettings.minFilter = GL_LINEAR;
+  fboSettings.wrapModeHorizontal = GL_CLAMP_TO_EDGE;
+  fboSettings.wrapModeVertical = GL_CLAMP_TO_EDGE;
+  fboSettings.useDepth = true;
+  fboSettings.useStencil = false;
+  
+  sceneFbo_.allocate(fboSettings);
 
   ofLogNotice("Renderer") << "Renderer resized: " << width << "x" << height;
 }
@@ -56,16 +108,67 @@ void Renderer::render(scene::SceneManager& scene,
                       tools::ToolManager& tools,
                       ui::UIManager& ui,
                       const ofColor& bgColor) {
-  // Fond uniforme
-  ofBackground(bgColor);
+  // Si tone mapping activé, rendre dans le FBO
+  if (toneMappingEnabled_) {
+    sceneFbo_.begin();
+    ofClear(bgColor);
 
-  // Rendre chaque viewport actif
-  for (const auto& viewport : viewportManager_.getViewports()) {
-    renderViewport(viewport, scene, selection, tools);
+    // ⚠️ FIX: Inverser Y des viewports pour compenser l'inversion du FBO
+    // Le FBO a Y=0 en bas, mais la texture résultante a Y=0 en haut
+    auto viewports = viewportManager_.getViewports();
+    for (auto& viewport : viewports) {
+      // Inverser Y : ce qui était en haut va en bas et vice-versa
+      float newY = windowHeight_ - viewport.rect.y - viewport.rect.height;
+      viewport.rect.y = newY;
+    }
+
+    // Rendre chaque viewport avec Y inversé
+    for (const auto& viewport : viewports) {
+      renderViewport(viewport, scene, selection, tools);
+    }
+
+    sceneFbo_.end();
+
+    // Appliquer le tone mapping sur le FBO
+    ofClear(0, 0, 0, 255);
+    ofDisableDepthTest();
+    ofDisableAlphaBlending();
+    
+    // Configurer une projection orthographique [-1,1]
+    glMatrixMode(GL_PROJECTION);
+    glLoadIdentity();
+    glMatrixMode(GL_MODELVIEW);
+    glLoadIdentity();
+    
+    // Activer le shader et lier la texture
+    toneMappingShader_.begin();
+    toneMappingShader_.setUniformTexture("uSceneTexture", sceneFbo_.getTexture(), 0);
+    toneMappingShader_.setUniform1f("uExposure", toneMappingExposure_);
+    
+    // Dessiner le quad fullscreen
+    fullscreenQuad_.draw();
+    
+    toneMappingShader_.end();
+    
+    // Réactiver les états OpenGL
+    ofEnableAlphaBlending();
+    ofEnableDepthTest();
+
+    // ⚠️ CRITICAL FIX: Restaurer le viewport fullscreen après tone mapping
+    // Sans ça, le viewport reste configuré sur le dernier viewport rendu
+    glViewport(0, 0, windowWidth_, windowHeight_);
+    glDisable(GL_SCISSOR_TEST);
+  } else {
+    // Rendu normal sans tone mapping
+    ofBackground(bgColor);
+    
+    // Rendre chaque viewport actif
+    for (const auto& viewport : viewportManager_.getViewports()) {
+      renderViewport(viewport, scene, selection, tools);
+    }
   }
 
   // Réinitialiser les matrices pour l'UI (projection 2D orthographique)
-  // ofSetupScreen() configure la projection 2D adaptée à la fenêtre
   ofSetupScreen();
 
   // UI par-dessus tous les viewports

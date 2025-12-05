@@ -206,6 +206,16 @@ public:
    */
   bool removeModel(const std::string& path);
 
+  /**
+   * @brief Ajoute une texture déjà créée au cache
+   * @param key Clé sous laquelle stocker la texture (doit être unique)
+   * @param texture Texture partagée à ajouter
+   * @return true si ajoutée, false si la clé existe déjà
+   *
+   * @note Utile pour les textures générées procéduralement (pas de fichier)
+   */
+  bool addTexture(const std::string& key, std::shared_ptr<Texture> texture);
+
 private:
   /**
    * @brief Map associant un chemin de fichier à une texture partagée

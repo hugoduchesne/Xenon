@@ -9,7 +9,10 @@
 #include "ViewportManager.h"
 #include "ofCamera.h"
 #include "ofColor.h"
+#include "ofFbo.h"
 #include "ofLight.h"
+#include "ofMesh.h"
+#include "ofShader.h"
 
 #include <array>
 #include <string>
@@ -146,6 +149,30 @@ public:
   }
 
   /**
+   * @brief Active ou désactive le tone mapping post-process
+   * @param enabled true pour activer
+   */
+  void setToneMappingEnabled(bool enabled) {
+    toneMappingEnabled_ = enabled;
+  }
+
+  /**
+   * @brief Vérifie si le tone mapping est activé
+   * @return true si activé
+   */
+  bool isToneMappingEnabled() const {
+    return toneMappingEnabled_;
+  }
+
+  /**
+   * @brief Définit l'exposition du tone mapping
+   * @param exposure Valeur d'exposition (défaut: 1.0)
+   */
+  void setToneMappingExposure(float exposure) {
+    toneMappingExposure_ = exposure;
+  }
+
+  /**
    * @brief Dessine la grille 3D au sol (plan XY, Z=0)
    * @details Grille de 2000 unités, 40 divisions, avec axes colorés (R/G/B)
    */
@@ -177,6 +204,13 @@ private:
 
   // ========== NOUVEAU SYSTÈME (Shaders personnalisés) ==========
   ShaderManager shaderManager_;
+
+  // ========== POST-PROCESSING ==========
+  ofFbo sceneFbo_;                     // Framebuffer pour capturer le rendu
+  ofShader toneMappingShader_;         // Shader de tone mapping (Reinhard)
+  ofMesh fullscreenQuad_;              // Mesh fullscreen pour le post-process
+  bool toneMappingEnabled_ = false;    // Toggle tone mapping
+  float toneMappingExposure_ = 1.0f;   // Exposition du tone mapping
 
   /**
    * @brief Rend un viewport individuel
