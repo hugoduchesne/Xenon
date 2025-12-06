@@ -1,6 +1,6 @@
 /**
  * @file ResourceCache.h
- * @brief Cache global pour textures et modèles 3D
+ * @brief Global cache for textures and 3D models
  */
 
 #pragma once
@@ -17,21 +17,21 @@ namespace render {
 
 /**
  * @class ResourceCache
- * @brief Gestionnaire centralisé de ressources graphiques avec déduplication
+ * @brief Centralized manager for graphics resources with deduplication
  *
- * @details Responsabilités :
- * - **Cache de textures** : Évite de charger plusieurs fois le même fichier
- * - **Cache de modèles 3D** : Déduplication automatique des meshes
- * - **Déduplication automatique** : Même path = même shared_ptr
- * - **Gestion mémoire** : Libération automatique via shared_ptr
- * - **Listing pour UI** : getAllTextures()/getAllModels() pour affichage dans panels
+ * @details Responsibilities:
+ * - **Texture caching**: Avoid loading the same file multiple times
+ * - **3D model caching**: Automatic mesh deduplication
+ * - **Automatic deduplication**: Same path = same shared_ptr
+ * - **Memory management**: Automatic cleanup via shared_ptr
+ * - **UI listing**: getAllTextures()/getAllModels() for panel display
  *
- * Architecture :
- * - Map interne : path (string) → texture/model (shared_ptr)
- * - Recherche en O(1) (unordered_map)
- * - Partage via shared_ptr (plusieurs objets → une ressource)
+ * Architecture:
+ * - Internal map: path (string) → texture/model (shared_ptr)
+ * - O(1) lookup (unordered_map)
+ * - Sharing via shared_ptr (multiple objects → one resource)
  *
- * Cas d'usage :
+ * Usage:
  * ```cpp
  * ResourceCache cache;
  *
@@ -39,65 +39,65 @@ namespace render {
  * auto tex1 = cache.loadTexture("wood.png"); // CACHE MISS
  * auto tex2 = cache.loadTexture("wood.png"); // CACHE HIT
  *
- * // Modèles 3D
+ * // 3D Models
  * auto model1 = cache.loadModel("character.obj"); // CACHE MISS
  * auto model2 = cache.loadModel("character.obj"); // CACHE HIT
  * ```
  *
- * @note Thread-safety : NON (utiliser depuis le thread principal uniquement)
- * @note Évite les allocations dans la boucle de rendu (pré-charger les assets)
+ * @note Thread-safety: NO (use from main thread only)
+ * @note Avoid allocations in render loop (pre-load assets)
  */
 class ResourceCache {
 public:
   /**
-   * @brief Constructeur par défaut
+   * @brief Default constructor
    */
   ResourceCache() = default;
 
   /**
-   * @brief Charge ou récupère une texture depuis le cache
-   * @param path Chemin vers fichier image (absolu ou relatif à data/)
-   * @return Shared pointer vers texture (nullptr si échec de chargement)
+   * @brief Loads or retrieves a texture from cache
+   * @param path Path to image file (absolute or relative to data/)
+   * @return Shared pointer to texture (nullptr if loading failed)
    *
-   * @post Si path existe en cache : retourne texture existante (CACHE HIT)
-   * @post Si path absent du cache : charge nouveau fichier (CACHE MISS)
-   * @post Si chargement échoue : retourne nullptr
+   * @post If path exists in cache: returns existing texture (CACHE HIT)
+   * @post If path absent from cache: loads new file (CACHE MISS)
+   * @post If loading fails: returns nullptr
    *
-   * @details Cette méthode est **idempotente** : appeler plusieurs fois
-   * avec le même path retourne toujours le même shared_ptr.
+   * @details This method is **idempotent**: calling multiple times
+   * with the same path always returns the same shared_ptr.
    *
-   * @complexity O(1) amortized (recherche unordered_map)
+   * @complexity O(1) amortized (unordered_map lookup)
    *
-   * @note Pas d'allocations si texture déjà en cache (performance)
+   * @note No allocations if texture already in cache (performance)
    */
   std::shared_ptr<Texture> loadTexture(const std::string& path);
 
   /**
-   * @brief Récupère une texture déjà chargée
-   * @param path Chemin vers fichier image
-   * @return Shared pointer vers texture (nullptr si non trouvée)
+   * @brief Retrieves an already loaded texture
+   * @param path Path to image file
+   * @return Shared pointer to texture (nullptr if not found)
    *
-   * @details Contrairement à loadTexture(), cette méthode ne charge PAS
-   * le fichier si absent. Utile pour vérifier si déjà en cache.
+   * @details Unlike loadTexture(), this method does NOT load
+   * the file if absent. Useful to check if already in cache.
    *
    * @complexity O(1)
    */
   std::shared_ptr<Texture> getTexture(const std::string& path) const;
 
   /**
-   * @brief Liste toutes les textures chargées
-   * @return Vecteur de shared_ptr vers toutes les textures en cache
+   * @brief Lists all loaded textures
+   * @return Vector of shared_ptr to all textures in cache
    *
-   * @details Utile pour afficher la liste des assets dans l'UI.
-   * L'ordre n'est pas garanti (unordered_map).
+   * @details Useful to display the list of assets in the UI.
+   * Order is not guaranteed (unordered_map).
    *
-   * @complexity O(n) avec n = nombre de textures
+   * @complexity O(n) with n = number of textures
    */
   std::vector<std::shared_ptr<Texture>> getAllTextures() const;
 
   /**
-   * @brief Obtient le nombre de textures en cache
-   * @return Nombre de textures chargées
+   * @brief Gets the number of textures in cache
+   * @return Number of loaded textures
    *
    * @complexity O(1)
    */
@@ -106,78 +106,78 @@ public:
   }
 
   /**
-   * @brief Teste si une texture est en cache
-   * @param path Chemin vers fichier image
-   * @return true si texture existe en cache, false sinon
+   * @brief Tests if a texture is in cache
+   * @param path Path to image file
+   * @return true if texture exists in cache, false otherwise
    *
    * @complexity O(1)
    */
   bool hasTexture(const std::string& path) const;
 
   /**
-   * @brief Vide complètement le cache
-   * @post textures_ est vide, toutes les textures non référencées sont libérées
+   * @brief Empties the cache completely
+   * @post textures_ is empty, all unreferenced textures are released
    *
-   * @details Les textures encore référencées par des objets de la scène
-   * restent valides (shared_ptr) mais ne sont plus dans le cache.
+   * @details Textures still referenced by scene objects
+   * remain valid (shared_ptr) but are no longer in the cache.
    *
-   * @complexity O(n) avec n = nombre de textures
+   * @complexity O(n) with n = number of textures
    */
   void clear();
 
   /**
-   * @brief Retire une texture spécifique du cache
-   * @param path Chemin vers fichier image
-   * @return true si texture retirée, false si non trouvée
+   * @brief Removes a specific texture from the cache
+   * @param path Path to image file
+   * @return true if texture removed, false if not found
    *
-   * @post La texture n'est plus dans le cache
-   * @note Les objets qui référencent encore cette texture conservent leur shared_ptr
+   * @post The texture is no longer in the cache
+   * @note Objects still referencing this texture keep their shared_ptr
    *
    * @complexity O(1)
    */
   bool removeTexture(const std::string& path);
 
-  // === Modèles 3D ===
+  // === 3D Models ===
 
   /**
-   * @brief Charge ou récupère un modèle 3D depuis le cache
-   * @param path Chemin vers fichier 3D (.obj, .fbx, .dae, etc.)
-   * @return Shared pointer vers vecteur de MeshData (nullptr si échec)
+   * @brief Loads or retrieves a 3D model from cache
+   * @param path Path to 3D file (.obj, .fbx, .dae, etc.)
+   * @return Shared pointer to vector of MeshData (nullptr if failed)
    *
-   * @post Si path existe en cache : retourne modèle existant (CACHE HIT)
-   * @post Si path absent du cache : charge nouveau fichier (CACHE MISS)
-   * @post Si chargement échoue : retourne nullptr
+   * @post If path exists in cache: returns existing model (CACHE HIT)
+   * @post If path absent from cache: loads new file (CACHE MISS)
+   * @post If loading fails: returns nullptr
    *
-   * @details Un modèle peut contenir plusieurs sous-meshes (ex: Cube + Sphere).
-   * Le vecteur contient tous les meshes du fichier.
+   * @details A model can contain multiple sub-meshes (e.g., Cube + Sphere).
+   * The vector contains all the meshes from the file.
    *
-   * @complexity O(1) amortized (recherche unordered_map)
+   * @complexity O(1) amortized (unordered_map lookup)
    */
   std::shared_ptr<std::vector<MeshData>> loadModel(const std::string& path);
 
   /**
-   * @brief Récupère un modèle déjà chargé
-   * @param path Chemin vers fichier 3D
-   * @return Shared pointer vers vecteur de MeshData (nullptr si non trouvé)
+   * @brief Retrieves an already loaded model
+   * @param path Path to 3D file
+   * @return Shared pointer to vector of MeshData (nullptr if not found)
    *
    * @complexity O(1)
    */
   std::shared_ptr<std::vector<MeshData>> getModel(const std::string& path) const;
 
   /**
-   * @brief Liste tous les modèles chargés
-   * @return Vecteur de paires (path, meshes)
+   * @brief Lists all loaded models
+   * @return Vector of pairs (path, meshes)
    *
-   * @details Utile pour afficher la liste des modèles dans l'UI.
-   * L'ordre n'est pas garanti (unordered_map).
+   * @details Useful to display the list of models in the UI.
+   * Order is not guaranteed (unordered_map).
    *
-   * @complexity O(n) avec n = nombre de modèles
+   * @complexity O(n) with n = number of models
    */
   std::vector<std::pair<std::string, std::shared_ptr<std::vector<MeshData>>>> getAllModels() const;
 
   /**
-   * @brief Obtient le nombre de modèles en cache
-   * @return Nombre de modèles chargés
+   * @brief Gets the number of models in cache
+   * @return Number of loaded models
    *
    * @complexity O(1)
    */
@@ -186,54 +186,54 @@ public:
   }
 
   /**
-   * @brief Teste si un modèle est en cache
-   * @param path Chemin vers fichier 3D
-   * @return true si modèle existe en cache, false sinon
+   * @brief Tests if a model is in cache
+   * @param path Path to 3D file
+   * @return true if model exists in cache, false otherwise
    *
    * @complexity O(1)
    */
   bool hasModel(const std::string& path) const;
 
   /**
-   * @brief Retire un modèle spécifique du cache
-   * @param path Chemin vers fichier 3D
-   * @return true si modèle retiré, false si non trouvé
+   * @brief Removes a specific model from the cache
+   * @param path Path to 3D file
+   * @return true if model removed, false if not found
    *
-   * @post Le modèle n'est plus dans le cache
-   * @note Les objets qui référencent encore ce modèle conservent leur shared_ptr
+   * @post The model is no longer in the cache
+   * @note Objects still referencing this model keep their shared_ptr
    *
    * @complexity O(1)
    */
   bool removeModel(const std::string& path);
 
   /**
-   * @brief Ajoute une texture déjà créée au cache
-   * @param key Clé sous laquelle stocker la texture (doit être unique)
-   * @param texture Texture partagée à ajouter
-   * @return true si ajoutée, false si la clé existe déjà
+   * @brief Adds an already created texture to the cache
+   * @param key Key under which to store the texture (must be unique)
+   * @param texture Shared texture to add
+   * @return true if added, false if key already exists
    *
-   * @note Utile pour les textures générées procéduralement (pas de fichier)
+   * @note Useful for procedurally generated textures (no file)
    */
   bool addTexture(const std::string& key, std::shared_ptr<Texture> texture);
 
 private:
   /**
-   * @brief Map associant un chemin de fichier à une texture partagée
+   * @brief Map associating a file path to a shared texture
    *
-   * @details Clé = chemin complet (string)
-   * Valeur = shared_ptr vers Texture
+   * @details Key = full path (string)
+   * Value = shared_ptr to Texture
    *
-   * Invariant : Toutes les textures dans la map sont valides (isAllocated())
+   * Invariant: All textures in the map are valid (isAllocated())
    */
   std::unordered_map<std::string, std::shared_ptr<Texture>> textures_;
 
   /**
-   * @brief Map associant un chemin de fichier à un vecteur de meshes
+   * @brief Map associating a file path to a vector of meshes
    *
-   * @details Clé = chemin complet (string)
-   * Valeur = shared_ptr vers vector<MeshData>
+   * @details Key = full path (string)
+   * Value = shared_ptr to vector<MeshData>
    *
-   * Invariant : Tous les modèles dans la map sont valides (non vides)
+   * Invariant: All models in the map are valid (non-empty)
    */
   std::unordered_map<std::string, std::shared_ptr<std::vector<MeshData>>> models_;
 };

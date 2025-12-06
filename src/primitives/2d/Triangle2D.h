@@ -7,19 +7,19 @@
 namespace scene {
 
 /**
- * @brief Triangle équilatéral 2D
+ * @brief 2D equilateral triangle primitive
  */
 class Triangle2D : public Object2D {
 public:
   Triangle2D(float size = 100.0f, const std::string& name = "Triangle");
 
-  // Implémentation des méthodes virtuelles
+  // Implementation of virtual methods
   void update(float deltaTime) override;
   void draw() const override;
   scene::Bounds2D boundsLocal2D() const override;
   scene::Bounds2D boundsWorld2D() const;
 
-  // Métadonnées de type (Lot F)
+  // Type metadata (Lot F)
   std::string getTypeIcon() const override {
     return "Triangle";
   }
@@ -28,7 +28,7 @@ public:
     return ofColor::magenta;
   }
 
-  // Propriétés du triangle
+  // Triangle properties
   float getSize() const {
     return size_;
   }
@@ -37,7 +37,7 @@ public:
     size_ = size;
   }
 
-  // Width/Height (pour compatibilité avec le panneau de propriétés)
+  // Width/Height (for properties panel compatibility)
   float getWidth() const {
     return size_;
   }
@@ -47,7 +47,7 @@ public:
   }
 
   float getHeight() const {
-    return size_ * 0.866f; // hauteur d'un triangle équilatéral
+    return size_ * 0.866f; // height of an equilateral triangle
   }
 
   void setHeight(float height) {
@@ -61,7 +61,6 @@ public:
 private:
   float size_;
 
-  // Helper pour draw() (Lot #3 refactor)
   void drawTriangle() const;
 };
 

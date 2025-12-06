@@ -1,6 +1,7 @@
 #include "Line2D.h"
 
 #include "ofGraphics.h"
+#include "render/Renderer.h" // Pour g_activeShader
 
 #include <cmath>
 

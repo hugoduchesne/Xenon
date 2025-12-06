@@ -1,6 +1,6 @@
 /**
  * @file SceneManager.h
- * @brief Gestionnaire central de la scène 3D/2D
+ * @brief Central scene coordinator (simplified with composition)
  */
 
 #pragma once
@@ -9,6 +9,8 @@
 #include "Light.h"
 #include "Object3D.h"
 #include "SceneObject.h"
+#include "graph/SceneGraph.h"
+#include "picking/PickingSystem.h"
 #include "ofMain.h"
 
 #include <memory>
@@ -19,16 +21,17 @@ namespace scene {
 
 /**
  * @class SceneManager
- * @brief Gestionnaire de scène : collection d'objets, caméra, lumières, sélection
+ * @brief Scene coordinator - Orchestrates SceneGraph, PickingSystem, and selection
  *
- * @details Responsabilités :
- * - Gestion du cycle de vie des SceneObject (add/remove/clear)
- * - Picking 2D/3D (ray-casting via caméra)
- * - Update/Draw de tous les objets visibles
- * - Sélection unique (index-based, sera remplacé par SelectionManager à terme)
- * - Gestion de caméra et lumières
+ * @details Responsibilities (SIMPLIFIED with composition):
+ * - Delegates object management to SceneGraph
+ * - Delegates picking to PickingSystem
+ * - Manages simple selection (index-based, deprecated - use SelectionManager)
+ * - Coordinates camera and lighting state
+ * - Orchestrates update/draw
  *
- * @note La sélection via selectedIndex_ est dépréciée, préférer SelectionManager
+ * @note Phase 2 refactoring: Extracted SceneGraph and PickingSystem
+ * @note Selection via selectedIndex_ is deprecated, prefer SelectionManager
  */
 class SceneManager {
 public:
@@ -36,150 +39,166 @@ public:
   ~SceneManager() = default;
 
   /**
-   * @brief Définit la caméra externe
-   * @param camera Pointeur vers ofCamera (non-null)
-   * @note SceneManager ne possède pas la caméra
-   * @note Accepte ofCamera (base class) pour compatibilité avec scene::Camera
+   * @brief Sets external camera
+   * @param camera Pointer to ofCamera (non-null)
+   * @note SceneManager does not own the camera
+   * @note Accepts ofCamera (base class) for compatibility
    */
   void setCamera(ofCamera* camera) {
     camera_ = camera;
   }
 
   /**
-   * @brief Obtient la caméra externe
-   * @return Pointeur vers ofCamera (peut être null)
+   * @brief Gets external camera
+   * @return Pointer to ofCamera (may be null)
    */
   ofCamera* getCamera() const {
     return camera_;
   }
 
   /**
-   * @brief Crée et ajoute un objet de type T à la scène
-   * @tparam T Type d'objet dérivé de SceneObject
-   * @tparam Args Types des arguments du constructeur
-   * @param args Arguments à forwarder au constructeur de T
-   * @return Pointeur raw vers l'objet créé (propriété conservée par SceneManager)
+   * @brief Creates and adds an object of type T
+   * @tparam T Object type (must derive from SceneObject)
+   * @tparam Args Constructor argument types
+   * @param args Arguments forwarded to T's constructor
+   * @return Non-owning pointer to created object
    */
-  template <typename T, typename... Args> T* addObject(Args&&... args);
+  template <typename T, typename... Args> T* addObject(Args&&... args) {
+    return sceneGraph_.addObject<T>(std::forward<Args>(args)...);
+  }
 
   /**
-   * @brief Ajoute un objet existant à la scène
-   * @param object Propriété transférée (unique_ptr)
-   * @return Pointeur raw vers l'objet ajouté (non-owning)
+   * @brief Adds existing object
+   * @param object Ownership transferred via unique_ptr
+   * @return Non-owning pointer to added object
    * @pre object != nullptr
-   * @post SceneManager possède l'objet
-   * @note Utile avec PrimitiveFactory
+   * @post SceneManager owns object via SceneGraph
+   * @note Useful with PrimitiveFactory
    */
   SceneObject* addObject(std::unique_ptr<SceneObject> object);
 
   /**
-   * @brief Supprime un objet par index
-   * @param index Index dans le vecteur objects_
-   * @pre index >= 0 && index < objects_.size()
-   * @post L'objet est détruit, selectedIndex_ mis à jour
+   * @brief Removes object by index
+   * @param index Index in objects vector
+   * @pre index >= 0 && index < getObjects().size()
+   * @post Object destroyed, selectedIndex_ updated
    */
   void removeObject(int index);
 
   /**
-   * @brief Supprime un objet par pointeur
-   * @param object Pointeur vers l'objet à supprimer
-   * @complexity O(n) avec n = nombre d'objets
+   * @brief Removes object by pointer
+   * @param object Pointer to object to remove
+   * @complexity O(n) linear search
    */
   void removeObject(SceneObject* object);
 
   /**
-   * @brief Retire un objet et retourne son ownership
-   * @param obj Pointeur vers objet à retirer
-   * @return unique_ptr vers objet (nullptr si non trouvé)
-   * @post L'objet n'est plus dans objects_
-   * @note Utile pour déplacer un objet vers un groupe sans le détruire
+   * @brief Extracts object (removes without destroying)
+   * @param obj Pointer to object to extract
+   * @return unique_ptr to extracted object (nullptr if not found)
+   * @post Object removed from scene but not destroyed
+   * @note Useful for moving objects to groups
    */
   std::unique_ptr<SceneObject> extractObject(SceneObject* obj);
 
   /**
-   * @brief Supprime tous les objets de la scène
-   * @post objects_.empty() == true, selectedIndex_ == -1
+   * @brief Removes all objects
+   * @post getObjects().empty() == true, selectedIndex_ == -1
    */
   void clearObjects();
 
   /**
-   * @brief Sélectionne un objet par index
-   * @param index Index dans objects_ (-1 pour désélectionner)
-   * @note API dépréciée, préférer SelectionManager
+   * @brief Selects object by index
+   * @param index Index in objects_ (-1 to deselect)
+   * @note Deprecated API, prefer SelectionManager
    */
   void setSelected(int index);
 
   /**
-   * @brief Sélectionne un objet par pointeur
-   * @param object Pointeur vers l'objet à sélectionner
-   * @complexity O(n) recherche linéaire
+   * @brief Selects object by pointer
+   * @param object Pointer to object to select
+   * @complexity O(n) linear search
    */
   void setSelected(SceneObject* object);
 
   /**
-   * @brief Désélectionne l'objet actuel
+   * @brief Deselects current object
    * @post selectedIndex_ == -1
    */
   void clearSelection();
 
   /**
-   * @brief Obtient l'index de l'objet sélectionné
-   * @return Index (-1 si aucune sélection)
+   * @brief Gets selected object index
+   * @return Index (-1 if no selection)
    */
   int getSelectedIndex() const {
     return selectedIndex_;
   }
 
   /**
-   * @brief Test si un objet est sélectionné
-   * @return true si selectedIndex_ >= 0
+   * @brief Checks if object is selected
+   * @return true if selectedIndex_ >= 0
    */
   bool hasSelection() const {
     return selectedIndex_ >= 0;
   }
 
   /**
-   * @brief Obtient l'objet sélectionné
-   * @return Pointeur raw (nullptr si aucune sélection)
+   * @brief Gets selected object
+   * @return Non-owning pointer (nullptr if no selection)
    */
   SceneObject* getSelectedObject();
 
   /**
-   * @brief Obtient l'objet sélectionné (const)
-   * @return Pointeur raw const (nullptr si aucune sélection)
+   * @brief Gets selected object (const)
+   * @return Non-owning const pointer (nullptr if no selection)
    */
   const SceneObject* getSelectedObject() const;
 
-  // Accès aux objets
+  // Object access (delegates to SceneGraph)
   std::vector<std::unique_ptr<SceneObject>>& getObjects() {
-    return objects_;
+    return sceneGraph_.getObjects();
   }
 
   const std::vector<std::unique_ptr<SceneObject>>& getObjects() const {
-    return objects_;
+    return sceneGraph_.getObjects();
   }
 
-  // Filtrage par type
-  template <typename T> std::vector<T*> getObjectsOfType() const;
+  // Type filtering (delegates to SceneGraph)
+  template <typename T> std::vector<T*> getObjectsOfType() const {
+    return sceneGraph_.getObjectsOfType<T>();
+  }
 
-  // Picking
+  // Picking (delegates to PickingSystem)
   int pickObject(glm::vec2 worldPoint) const;
-  int pickObject3D(glm::vec2 screenPoint) const; // Utilise camera_ (deprecated pour multi-view)
+  int pickObject3D(glm::vec2 screenPoint) const;
 
   /**
-   * @brief Picking 3D avec caméra spécifique (pour multi-view)
-   * @param screenPoint Position écran (pixels, relatif à la fenêtre)
-   * @param camera Caméra à utiliser pour le ray casting
-   * @param viewport Rectangle du viewport (pour conversion screenToWorld correcte)
-   * @return Index de l'objet (-1 si aucun)
+   * @brief 3D picking with explicit camera and viewport
+   * @param screenPoint Screen position (pixels, relative to window)
+   * @param camera Camera for ray casting
+   * @param viewport Viewport rectangle (for multi-view support)
+   * @return Object index (-1 if none)
    */
   int pickObject3D(glm::vec2 screenPoint, const ofCamera& camera, const ofRectangle& viewport) const;
 
-  // Mise à jour et rendu
+  // Update and rendering
   void update(float deltaTime);
   void draw();
+  
+  /**
+   * @brief Draw only 2D objects
+   * @details Used for multi-pass rendering (shader management)
+   */
+  void draw2D();
+  
+  /**
+   * @brief Draw only 3D objects
+   * @details Used for multi-pass rendering (shader management)
+   */
+  void draw3D();
 
-  // Gestion des caméras
+  // Camera management
   Camera* getActiveCamera() const {
     return activeCamera_;
   }
@@ -190,7 +209,7 @@ public:
 
   void setActiveCamera(int index);
 
-  // Gestion de la vue/navigation
+  // View/navigation
   glm::vec2 getCameraOffset() const {
     return cameraOffset_;
   }
@@ -203,7 +222,7 @@ public:
     cameraOffset_ = glm::vec2(0, 0);
   }
 
-  // Gestion des lumières
+  // Lighting
   std::vector<Light*> getLights() const;
 
   void enableLighting(bool enable) {
@@ -214,44 +233,22 @@ public:
     return lightingEnabled_;
   }
 
-  // Demo
-  void createDemoScene();
-
 private:
-  std::vector<std::unique_ptr<SceneObject>> objects_;
-  int selectedIndex_ = -1;
+  SceneGraph sceneGraph_;           // Object storage (PHASE 2: extracted)
+  int selectedIndex_ = -1;          // Simple selection (deprecated)
 
-  // Caméra active
-  Camera* activeCamera_ = nullptr;
-  ofCamera* camera_ = nullptr; // Caméra externe (ofCamera au lieu de ofEasyCam)
+  // Camera state
+  Camera* activeCamera_ = nullptr;  // Active scene camera
+  ofCamera* camera_ = nullptr;      // External camera (ofCamera for compatibility)
 
-  // Offset de la vue (pour navigation infinie)
+  // View offset (for infinite navigation)
   glm::vec2 cameraOffset_ = glm::vec2(0, 0);
 
-  // Éclairage
+  // Lighting flag
   bool lightingEnabled_ = false;
 
-  // Méthodes utilitaires
+  // Utility methods
   void updateObjectIndices();
-  void setupLighting();
 };
-
-// Implémentation des templates
-template <typename T, typename... Args> T* SceneManager::addObject(Args&&... args) {
-  auto object = std::make_unique<T>(std::forward<Args>(args)...);
-  T* ptr = object.get();
-  objects_.push_back(std::move(object));
-  return ptr;
-}
-
-template <typename T> std::vector<T*> SceneManager::getObjectsOfType() const {
-  std::vector<T*> result;
-  for (const auto& obj : objects_) {
-    if (auto* casted = dynamic_cast<T*>(obj.get())) {
-      result.push_back(casted);
-    }
-  }
-  return result;
-}
 
 } // namespace scene

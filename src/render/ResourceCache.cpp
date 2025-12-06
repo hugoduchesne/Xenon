@@ -1,7 +1,6 @@
 /**
  * @file ResourceCache.cpp
- * @brief Implémentation de ResourceCache
- * @date 2025-01-17
+ * @brief Implementation of ResourceCache
  */
 
 #include "ResourceCache.h"
@@ -12,26 +11,26 @@
 namespace render {
 
 std::shared_ptr<Texture> ResourceCache::loadTexture(const std::string& path) {
-  // 1. Vérifier si déjà en cache (CACHE HIT)
+  // 1. Check if already in cache (CACHE HIT)
   auto it = textures_.find(path);
   if (it != textures_.end()) {
-    ofLogVerbose("ResourceCache") << "♻️ Cache HIT: " << path;
+    ofLogVerbose("ResourceCache") << "Cache HIT: " << path;
     return it->second;
   }
 
-  // 2. CACHE MISS : charger nouvelle texture
-  ofLogNotice("ResourceCache") << "💾 Cache MISS → chargement: " << path;
+  // 2. CACHE MISS: load new texture
+  ofLogNotice("ResourceCache") << "Cache MISS -> loading: " << path;
 
   auto texture = std::make_shared<Texture>();
   if (!texture->loadFromFile(path)) {
-    ofLogError("ResourceCache") << "❌ Échec du chargement de la texture: " << path;
+    ofLogError("ResourceCache") << "Failed to load texture: " << path;
     return nullptr;
   }
 
-  // 3. Stocker dans le cache
+  // 3. Store in cache
   textures_[path] = texture;
 
-  ofLogNotice("ResourceCache") << "✅ Texture ajoutée au cache: " << texture->getName()
+  ofLogNotice("ResourceCache") << "Texture added to cache: " << texture->getName()
                                << " (total: " << textures_.size() << ")";
 
   return texture;
@@ -61,53 +60,53 @@ bool ResourceCache::hasTexture(const std::string& path) const {
 }
 
 void ResourceCache::clear() {
-  ofLogNotice("ResourceCache") << "🗑️ Vidage du cache (" << textures_.size() << " textures)";
+  ofLogNotice("ResourceCache") << "Clearing cache (" << textures_.size() << " textures)";
   textures_.clear();
 }
 
 bool ResourceCache::removeTexture(const std::string& path) {
   auto it = textures_.find(path);
   if (it != textures_.end()) {
-    ofLogNotice("ResourceCache") << "🗑️ Retrait du cache: " << it->second->getName();
+    ofLogNotice("ResourceCache") << "Removing from cache: " << it->second->getName();
     textures_.erase(it);
     return true;
   }
   return false;
 }
 
-// === Modèles 3D ===
+// === 3D Models ===
 
 std::shared_ptr<std::vector<MeshData>> ResourceCache::loadModel(const std::string& path) {
-  // 1. Vérifier si déjà en cache (CACHE HIT)
+  // 1. Check if already in cache (CACHE HIT)
   auto it = models_.find(path);
   if (it != models_.end()) {
-    ofLogVerbose("ResourceCache") << "♻️ Cache HIT (model): " << path;
+    ofLogVerbose("ResourceCache") << "Cache HIT (model): " << path;
     return it->second;
   }
 
-  // 2. CACHE MISS : charger nouveau modèle
-  ofLogNotice("ResourceCache") << "💾 Cache MISS (model) → chargement: " << path;
+  // 2. CACHE MISS: load new model
+  ofLogNotice("ResourceCache") << "Cache MISS (model) -> loading: " << path;
 
   io::LoadSettings settings;
   settings.triangulate = true;
   settings.generateNormals = true;
   settings.unitScale = 1.0f;
   settings.recenterPivot = true;
-  settings.normalizeToSize = 80.0f; // Normaliser à 80 unités (cohérent avec primitives)
+  settings.normalizeToSize = 80.0f; // Normalize to 80 units (consistent with primitives)
 
   std::vector<MeshData> meshes = io::ObjLoader::loadFromFile(path, settings);
 
   if (meshes.empty()) {
-    ofLogError("ResourceCache") << "❌ Échec du chargement du modèle: " << path;
+    ofLogError("ResourceCache") << "Failed to load model: " << path;
     return nullptr;
   }
 
-  // 3. Stocker dans le cache
+  // 3. Store in cache
   auto model = std::make_shared<std::vector<MeshData>>(std::move(meshes));
   models_[path] = model;
 
-  ofLogNotice("ResourceCache") << "✅ Modèle ajouté au cache: " << path << " (" << model->size()
-                               << " mesh(es), total: " << models_.size() << " modèles)";
+  ofLogNotice("ResourceCache") << "Model added to cache: " << path << " (" << model->size()
+                               << " mesh(es), total: " << models_.size() << " models)";
 
   return model;
 }
@@ -139,7 +138,7 @@ bool ResourceCache::hasModel(const std::string& path) const {
 bool ResourceCache::removeModel(const std::string& path) {
   auto it = models_.find(path);
   if (it != models_.end()) {
-    ofLogNotice("ResourceCache") << "🗑️ Retrait du cache (model): " << path;
+    ofLogNotice("ResourceCache") << "Removing from cache (model): " << path;
     models_.erase(it);
     return true;
   }
@@ -152,7 +151,7 @@ bool ResourceCache::addTexture(const std::string& key, std::shared_ptr<Texture> 
     return false;
   }
   textures_[key] = texture;
-  ofLogNotice("ResourceCache") << "✅ Texture ajoutée au cache (procedural): " << key;
+  ofLogNotice("ResourceCache") << "Texture added to cache (procedural): " << key;
   return true;
 }
 

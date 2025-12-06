@@ -3,6 +3,7 @@
 #include "ofConstants.h"
 #include "ofGraphics.h"
 #include "ofMesh.h"
+#include "render/Renderer.h" // Pour g_activeShader
 
 #include <cmath>
 

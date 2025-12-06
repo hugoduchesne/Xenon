@@ -10,7 +10,9 @@ int main() {
 
   auto window = ofCreateWindow(settings);
 
+  // ✅ Réactiver VSync maintenant que les performances sont optimisées
   ofSetVerticalSync(true);
+  
   ofRunApp(window, std::make_shared<Application>());
   ofRunMainLoop();
 }

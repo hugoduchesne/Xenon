@@ -1,7 +1,6 @@
 /**
  * @file AssetPanel.cpp
- * @brief Implémentation du panel Assets
- * @date 2025-01-17
+ * @brief Implementation of the Assets panel
  */
 
 #include "AssetPanel.h"
@@ -19,31 +18,31 @@ AssetPanel::AssetPanel(float x, float y, float width, float height)
 void AssetPanel::setupWithCache(render::ResourceCache& cache) {
   cache_ = &cache;
 
-  // Rafraîchir les listes des assets
+  // Refresh asset lists
   refreshTextureList();
   refreshModelList();
 }
 
 void AssetPanel::setup() {
-  // Initialiser les éléments GUI
+  // Initialize GUI elements
   guiPanel_.setup("Assets");
   guiPanel_.setPosition(bounds_.x, bounds_.y);
 
   // Label section
   assetsLabel_.setup("=== ASSETS ===", "");
 
-  // Boutons d'import
+  // Import buttons
   importImageBtn_.setup("Import Image");
   importImageBtn_.addListener(this, &AssetPanel::onImportImageClicked);
 
   importModelBtn_.setup("Import 3D Model");
   importModelBtn_.addListener(this, &AssetPanel::onImportModelClicked);
 
-  // Labels listes
+  // List labels
   texturesListLabel_.setup("Textures:", "");
   modelsListLabel_.setup("Models:", "");
 
-  // Ajouter au panel
+  // Add to panel
   guiPanel_.add(&assetsLabel_);
   guiPanel_.add(&importImageBtn_);
   guiPanel_.add(&importModelBtn_);
@@ -67,7 +66,7 @@ void AssetPanel::setup() {
   createGridBtn_.addListener(this, &AssetPanel::onCreateGridClicked);
   guiPanel_.add(&createGridBtn_);
 
-  ofLogNotice("AssetPanel") << "✅ Panel Assets initialisé";
+  ofLogNotice("AssetPanel") << "Assets Panel initialized";
 }
 
 void AssetPanel::update() {}
@@ -77,10 +76,10 @@ void AssetPanel::draw() {
     return;
   }
 
-  // Dessiner le panel ofxGui
+  // Draw ofxGui panel
   guiPanel_.draw();
 
-  // Dessiner les listes d'assets en-dessous
+  // Draw asset lists below
   drawTextureList();
   drawModelList();
 }
@@ -110,12 +109,12 @@ void AssetPanel::onCreateGridClicked() {
   }
 
   if (selectedTextureIndex_ < 0 || selectedTextureIndex_ >= static_cast<int>(textures_.size())) {
-    ofLogWarning("AssetPanel") << "⚠️ Aucune image sélectionnée pour créer une grille";
+    ofLogWarning("AssetPanel") << "No image selected to create grid";
     return;
   }
 
   if (!imageGridCallback_) {
-    ofLogError("AssetPanel") << "❌ Callback Image Grid non défini";
+    ofLogError("AssetPanel") << "Image Grid callback not defined";
     return;
   }
 
@@ -124,110 +123,110 @@ void AssetPanel::onCreateGridClicked() {
   int cols = gridColsParam_;
   float spacing = gridSpacingParam_;
 
-  ofLogNotice("AssetPanel") << "🎨 Création grille " << rows << "x" << cols << " depuis "
+  ofLogNotice("AssetPanel") << "Creating " << rows << "x" << cols << " grid from "
                             << texture->getName();
   imageGridCallback_(texture, rows, cols, spacing);
 }
 
 void AssetPanel::onImportImageClicked() {
-  // Ignorer si appelé pendant le setup (bug ofxButton)
+  // Ignore if called during setup (ofxButton bug)
   if (ignoreFirstClickImage_) {
     ignoreFirstClickImage_ = false;
-    ofLogVerbose("AssetPanel") << "Premier appel ignoré (setup)";
+    ofLogVerbose("AssetPanel") << "First call ignored (setup)";
     return;
   }
 
   if (!cache_) {
-    ofLogError("AssetPanel") << "❌ ResourceCache non initialisé !";
+    ofLogError("AssetPanel") << "ResourceCache not initialized!";
     return;
   }
 
-  // Ouvrir dialogue système pour sélectionner une image
-  ofFileDialogResult result = ofSystemLoadDialog("Sélectionner une image (PNG/JPG)", false, ofToDataPath(""));
+  // Open system dialog to select an image
+  ofFileDialogResult result = ofSystemLoadDialog("Select an image (PNG/JPG)", false, ofToDataPath(""));
 
-  // Vérifier si l'utilisateur a annulé
+  // Check if user cancelled
   if (!result.bSuccess) {
-    ofLogVerbose("AssetPanel") << "Import annulé par l'utilisateur";
+    ofLogVerbose("AssetPanel") << "Import cancelled by user";
     return;
   }
 
-  // Charger la texture via ResourceCache
+  // Load texture via ResourceCache
   std::string path = result.getPath();
   auto texture = cache_->loadTexture(path);
 
   if (texture) {
-    ofLogNotice("AssetPanel") << "✅ Texture importée: " << texture->getName();
+    ofLogNotice("AssetPanel") << "Texture imported: " << texture->getName();
 
-    // Rafraîchir la liste
+    // Refresh list
     refreshTextureList();
 
-    // Sélectionner automatiquement la nouvelle texture
+    // Automatically select the new texture
     selectedTextureIndex_ = static_cast<int>(textures_.size()) - 1;
 
-    // ✨ NOUVEAU : Appeler le callback de post-processing (génération des filtres)
+    // Call post-processing callback (filter generation)
     if (textureImportedCallback_) {
       textureImportedCallback_(texture);
     }
 
-    // Rafraîchir à nouveau la liste pour inclure les textures filtrées
+    // Refresh list again to include filtered textures
     refreshTextureList();
 
-    // Appeler le callback de sélection
+    // Call selection callback
     if (textureSelectCallback_) {
       textureSelectCallback_(texture);
     }
   } else {
-    ofLogError("AssetPanel") << "❌ Échec de l'import: " << path;
+    ofLogError("AssetPanel") << "Failed to import: " << path;
   }
 }
 
 void AssetPanel::onImportModelClicked() {
-  // Ignorer si appelé pendant le setup (bug ofxButton)
+  // Ignore if called during setup (ofxButton bug)
   if (ignoreFirstClickModel_) {
     ignoreFirstClickModel_ = false;
-    ofLogVerbose("AssetPanel") << "Premier appel ignoré (setup)";
+    ofLogVerbose("AssetPanel") << "First call ignored (setup)";
     return;
   }
 
   if (!cache_) {
-    ofLogError("AssetPanel") << "❌ ResourceCache non initialisé !";
+    ofLogError("AssetPanel") << "ResourceCache not initialized!";
     return;
   }
 
-  // Ouvrir dialogue système pour sélectionner un modèle 3D
+  // Open system dialog to select a 3D model
   ofFileDialogResult result =
-      ofSystemLoadDialog("Sélectionner un modèle 3D (.obj/.fbx/.dae)", false, ofToDataPath(""));
+      ofSystemLoadDialog("Select a 3D model (.obj/.fbx/.dae)", false, ofToDataPath(""));
 
-  // Vérifier si l'utilisateur a annulé
+  // Check if user cancelled
   if (!result.bSuccess) {
-    ofLogVerbose("AssetPanel") << "Import annulé par l'utilisateur";
+    ofLogVerbose("AssetPanel") << "Import cancelled by user";
     return;
   }
 
-  // Charger le modèle via ResourceCache
+  // Load model via ResourceCache
   std::string path = result.getPath();
   auto meshes = cache_->loadModel(path);
 
   if (meshes) {
-    // Extraire le nom du fichier pour affichage
+    // Extract filename for display
     size_t lastSlash = path.find_last_of("/\\");
     std::string fileName = (lastSlash != std::string::npos) ? path.substr(lastSlash + 1) : path;
 
-    ofLogNotice("AssetPanel") << "✅ Modèle 3D importé: " << fileName << " (" << meshes->size()
+    ofLogNotice("AssetPanel") << "3D Model imported: " << fileName << " (" << meshes->size()
                               << " mesh(es))";
 
-    // Rafraîchir la liste
+    // Refresh list
     refreshModelList();
 
-    // Sélectionner automatiquement le nouveau modèle
+    // Automatically select the new model
     selectedModelIndex_ = static_cast<int>(models_.size()) - 1;
 
-    // Appeler le callback
+    // Call callback
     if (modelSelectCallback_) {
       modelSelectCallback_(meshes, path);
     }
   } else {
-    ofLogError("AssetPanel") << "❌ Échec de l'import: " << path;
+    ofLogError("AssetPanel") << "Failed to import: " << path;
   }
 }
 
@@ -236,7 +235,7 @@ void AssetPanel::drawTextureList() {
     return;
   }
 
-  // Position de départ (sous le panel ofxGui)
+  // Starting position (below ofxGui panel)
   float startY = bounds_.y + guiPanel_.getHeight() + 10;
   float itemHeight = 30;
   float padding = 5;
@@ -248,10 +247,10 @@ void AssetPanel::drawTextureList() {
 
     float y = startY + i * (itemHeight + padding);
 
-    ofSetColor(60, 60, 60); // Gris foncé
+    ofSetColor(60, 60, 60); // Dark gray
     ofDrawRectangle(bounds_.x, y, bounds_.width, itemHeight);
 
-    // Dessiner miniature (simple carré avec texture)
+    // Draw thumbnail (simple square with texture)
     if (tex->isAllocated()) {
       ofSetColor(255);
       tex->bind();
@@ -259,18 +258,18 @@ void AssetPanel::drawTextureList() {
       tex->unbind();
     }
 
-    // Dessiner nom de la texture
+    // Draw texture name
     ofSetColor(255);
     std::string label = tex->getName();
 
-    // Tronquer si trop long
+    // Truncate if too long
     if (label.length() > 25) {
       label = label.substr(0, 22) + "...";
     }
 
     ofDrawBitmapString(label, bounds_.x + 30, y + 18);
 
-    // Détecter clic sur l'item
+    // Detect click on item
     if (ofGetMousePressed(OF_MOUSE_BUTTON_LEFT)) {
       glm::vec2 mouse(ofGetMouseX(), ofGetMouseY());
       ofRectangle itemRect(bounds_.x, y, bounds_.width, itemHeight);
@@ -278,7 +277,7 @@ void AssetPanel::drawTextureList() {
       if (itemRect.inside(mouse)) {
         selectedTextureIndex_ = static_cast<int>(i);
 
-        // Appeler callback
+        // Call callback
         if (textureSelectCallback_) {
           textureSelectCallback_(tex);
         }
@@ -294,7 +293,7 @@ void AssetPanel::drawModelList() {
     return;
   }
 
-  // Position de départ (sous la liste des textures)
+  // Starting position (below texture list)
   float startY = bounds_.y + guiPanel_.getHeight() + 10;
   if (!textures_.empty()) {
     startY += textures_.size() * 35; // 30 itemHeight + 5 padding
@@ -307,27 +306,27 @@ void AssetPanel::drawModelList() {
   for (size_t i = 0; i < models_.size(); ++i) {
     const auto& [path, meshes] = models_[i];
 
-    // Extraire nom du fichier
+    // Extract filename
     size_t lastSlash = path.find_last_of("/\\");
     std::string fileName = (lastSlash != std::string::npos) ? path.substr(lastSlash + 1) : path;
 
     float y = startY + i * (itemHeight + padding);
 
-    ofSetColor(60, 60, 60); // Gris foncé
+    ofSetColor(60, 60, 60); // Dark gray
     ofDrawRectangle(bounds_.x, y, bounds_.width, itemHeight);
 
-    // Dessiner icône (simple cube 3D)
+    // Draw icon (simple 3D cube)
     ofSetColor(200, 200, 200);
     ofDrawRectangle(bounds_.x + 5, y + 5, 20, 20);
     ofSetColor(150, 150, 150);
     ofDrawLine(bounds_.x + 8, y + 8, bounds_.x + 22, y + 22);
     ofDrawLine(bounds_.x + 22, y + 8, bounds_.x + 8, y + 22);
 
-    // Dessiner nom du fichier + nombre de meshes
+    // Draw filename + mesh count
     ofSetColor(255);
     std::string label = fileName;
 
-    // Tronquer si trop long
+    // Truncate if too long
     if (label.length() > 20) {
       label = label.substr(0, 17) + "...";
     }
@@ -336,7 +335,7 @@ void AssetPanel::drawModelList() {
 
     ofDrawBitmapString(label, bounds_.x + 30, y + 18);
 
-    // Détecter clic sur l'item
+    // Detect click on item
     if (ofGetMousePressed(OF_MOUSE_BUTTON_LEFT)) {
       glm::vec2 mouse(ofGetMouseX(), ofGetMouseY());
       ofRectangle itemRect(bounds_.x, y, bounds_.width, itemHeight);
@@ -344,7 +343,7 @@ void AssetPanel::drawModelList() {
       if (itemRect.inside(mouse)) {
         selectedModelIndex_ = static_cast<int>(i);
 
-        // Appeler callback
+        // Call callback
         if (modelSelectCallback_) {
           modelSelectCallback_(meshes, path);
         }
@@ -361,7 +360,7 @@ void AssetPanel::refreshTextureList() {
   }
 
   textures_ = cache_->getAllTextures();
-  ofLogVerbose("AssetPanel") << "📋 Liste rafraîchie: " << textures_.size() << " texture(s)";
+  ofLogVerbose("AssetPanel") << "List refreshed: " << textures_.size() << " texture(s)";
 }
 
 void AssetPanel::refreshModelList() {
@@ -370,7 +369,7 @@ void AssetPanel::refreshModelList() {
   }
 
   models_ = cache_->getAllModels();
-  ofLogVerbose("AssetPanel") << "📋 Liste rafraîchie: " << models_.size() << " modèle(s)";
+  ofLogVerbose("AssetPanel") << "List refreshed: " << models_.size() << " model(s)";
 }
 
 } // namespace ui

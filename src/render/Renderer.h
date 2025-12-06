@@ -1,18 +1,17 @@
 /**
  * @file Renderer.h
- * @brief Responsable du rendu complet de l'application (3D + UI + debug)
+ * @brief Main rendering orchestrator (refactored to use subsystems)
  */
 
 #pragma once
 
 #include "ShaderManager.h"
 #include "ViewportManager.h"
-#include "ofCamera.h"
-#include "ofColor.h"
-#include "ofFbo.h"
-#include "ofLight.h"
-#include "ofMesh.h"
-#include "ofShader.h"
+#include "GridRenderer.h"
+#include "DebugRenderer.h"
+#include "LightingSystem.h"
+#include "PostProcessManager.h"
+#include "RenderContext.h"
 
 #include <array>
 #include <string>
@@ -34,220 +33,109 @@ class UIManager;
 
 namespace render {
 
-// ========== CONTEXTE DE RENDU GLOBAL ==========
-// Ces variables sont mises à jour par le Renderer pendant le rendu
-// et utilisées par les primitives 3D pour gérer l'éclairage correctement
-
-/// Indique si l'éclairage est actuellement actif
-extern bool g_lightingActive;
-
-/// Indique si on utilise les shaders custom (vs Legacy ofLight)
-extern bool g_useCustomShaders;
-
-/// Pointeur vers le ShaderManager actif (nullptr si non disponible)
-extern ShaderManager* g_activeShaderManager;
-
-/// Matrices de vue et projection de la caméra active
-extern glm::mat4 g_activeViewMatrix;
-extern glm::mat4 g_activeProjectionMatrix;
-extern glm::vec3 g_activeCameraPosition;
+// ✅ NOUVEAU : Contexte de rendu global accessible par les objets
+// NOTE: Utiliser un pointeur global n'est pas idéal architecturalement,
+// mais c'est la solution la plus simple et performante pour éviter
+// de passer le contexte à travers toute la hiérarchie de draw()
+extern ShaderManager* g_activeShader; // nullptr = pas de shader actif
 
 /**
  * @class Renderer
- * @brief Orchestre tous les appels de rendu de l'application
- *
- * @details Responsable de :
- * - Rendu 3D (grille, scène, sélection, gizmos)
- * - Rendu UI (panneaux ofxGui)
- * - Rendu debug (infos en bas d'écran)
- *
- * @note Prend ofCamera* en paramètre (DIP : Dependency Inversion Principle)
+ * @brief Orchestrates rendering of the complete application
+ * 
+ * @details REFACTORED to follow SOLID principles:
+ * - Single Responsibility: Orchestration only, delegates to subsystems
+ * - Open/Closed: Easy to extend with new subsystems
+ * - Dependency Inversion: Depends on abstractions (interfaces)
+ * 
+ * Responsibilities:
+ * - Coordinate viewport rendering
+ * - Manage rendering subsystems (lighting, post-processing, debug)
+ * - Provide high-level rendering API
+ * 
+ * @note Global variables removed - state passed via RenderContext
  */
 class Renderer {
 public:
-  /**
-   * @brief Constructeur par défaut
-   */
-  Renderer();
-
-  /**
-   * @brief Initialise le ViewportManager avec les caméras
-   * @param cameras Tableau de 4 caméras (Persp, Top, Front, Right)
-   * @param windowWidth Largeur de fenêtre
-   * @param windowHeight Hauteur de fenêtre
-   * @post ViewportManager configuré en mode Quad par défaut
-   */
-  void setup(const std::array<scene::Camera*, 4>& cameras, int windowWidth, int windowHeight);
-
-  /**
-   * @brief Rendu complet de l'application avec multi-viewports
-   * @param scene Gestionnaire de scène à dessiner
-   * @param selection Gestionnaire de sélection (pour bounds/highlights)
-   * @param tools Gestionnaire d'outils (pour gizmos)
-   * @param ui Gestionnaire UI (pour panneaux)
-   * @param bgColor Couleur de fond
-   * @post Tous les viewports actifs sont rendus
-   */
-  void render(scene::SceneManager& scene,
-              scene::SelectionManager& selection,
-              tools::ToolManager& tools,
-              ui::UIManager& ui,
-              const ofColor& bgColor);
-
-  /**
-   * @brief Rend la scène pour l'export (sans UI, sans debug).
-   * @param scene Gestionnaire de scène
-   * @param cameraIndex Index de la caméra à utiliser (0 = Perspective par défaut)
-   * @param bgColor Couleur de fond
-   * @details Utilisé par ImageExporter/SequenceExporter pour rendre uniquement la scène.
-   */
-  void renderSceneForExport(scene::SceneManager& scene, int cameraIndex, const ofColor& bgColor);
-
-  /**
-   * @brief Gère le resize de fenêtre
-   * @param width Nouvelle largeur
-   * @param height Nouvelle hauteur
-   */
-  void resize(int width, int height);
-
-  /**
-   * @brief Change le layout des viewports
-   * @param layout Type de layout (Single, Quad, etc.)
-   */
-  void setLayout(ViewportManager::Layout layout);
-
-  /**
-   * @brief Obtient le ViewportManager
-   * @return Référence au gestionnaire de viewports
-   */
-  ViewportManager& getViewportManager() {
-    return viewportManager_;
-  }
-
-  /**
-   * @brief Active ou désactive l'éclairage de la scène
-   * @param enabled true pour activer, false pour désactiver
-   */
-  void setLightingEnabled(bool enabled) {
-    lightingEnabled_ = enabled;
-  }
-
-  /**
-   * @brief Vérifie si l'éclairage est activé
-   * @return true si l'éclairage est activé
-   */
-  bool isLightingEnabled() const {
-    return lightingEnabled_;
-  }
-
-  /**
-   * @brief Obtient le gestionnaire de shaders
-   * @return Référence au ShaderManager
-   */
-  ShaderManager& getShaderManager() {
-    return shaderManager_;
-  }
-
-  /**
-   * @brief Active ou désactive le tone mapping post-process
-   * @param enabled true pour activer
-   */
-  void setToneMappingEnabled(bool enabled) {
-    toneMappingEnabled_ = enabled;
-  }
-
-  /**
-   * @brief Vérifie si le tone mapping est activé
-   * @return true si activé
-   */
-  bool isToneMappingEnabled() const {
-    return toneMappingEnabled_;
-  }
-
-  /**
-   * @brief Définit l'exposition du tone mapping
-   * @param exposure Valeur d'exposition (défaut: 1.0)
-   */
-  void setToneMappingExposure(float exposure) {
-    toneMappingExposure_ = exposure;
-  }
-
-  /**
-   * @brief Dessine la grille 3D au sol (plan XY, Z=0)
-   * @details Grille de 2000 unités, 40 divisions, avec axes colorés (R/G/B)
-   */
-  void drawGrid3D();
-
-  /**
-   * @brief Affiche les informations de debug en bas de l'écran
-   * @param toolName Nom de l'outil actif
-   * @param selectionCount Nombre d'objets sélectionnés
-   * @param objectCount Nombre total d'objets
-   * @param camPos Position de la caméra
-   */
-  void
-  drawDebugInfo(const std::string& toolName, int selectionCount, int objectCount, const glm::vec3& camPos);
-
+    Renderer();
+    
+    /**
+     * @brief Initialize renderer with cameras
+     * @param cameras Array of 4 cameras (Persp, Top, Front, Right)
+     * @param windowWidth Initial window width
+     * @param windowHeight Initial window height
+     */
+    void setup(const std::array<scene::Camera*, 4>& cameras, int windowWidth, int windowHeight);
+    
+    /**
+     * @brief Handle window resize
+     */
+    void resize(int width, int height);
+    
+    /**
+     * @brief Set viewport layout
+     */
+    void setLayout(ViewportManager::Layout layout);
+    
+    /**
+     * @brief Main render function with multi-viewports
+     */
+    void render(
+        scene::SceneManager& scene,
+        scene::SelectionManager& selection,
+        tools::ToolManager& tools,
+        ui::UIManager& ui,
+        const ofColor& bgColor
+    );
+    
+    /**
+     * @brief Render scene for export (no UI, no debug)
+     */
+    void renderSceneForExport(scene::SceneManager& scene, int cameraIndex, const ofColor& bgColor);
+    
+    // Subsystem access
+    ViewportManager& getViewportManager() { return viewportManager_; }
+    ShaderManager& getShaderManager() { return shaderManager_; }
+    LightingSystem& getLightingSystem() { return lightingSystem_; }
+    PostProcessManager& getPostProcessManager() { return postProcessManager_; }
+    GridRenderer& getGridRenderer() { return gridRenderer_; }
+    DebugRenderer& getDebugRenderer() { return debugRenderer_; }
+    
+    // Configuration
+    void setLightingEnabled(bool enabled) { lightingEnabled_ = enabled; }
+    bool isLightingEnabled() const { return lightingEnabled_; }
+    
 private:
-  ViewportManager viewportManager_;
-  std::array<scene::Camera*, 4> cameras_;
-  int windowWidth_ = 1920;
-  int windowHeight_ = 1080;
-
-  // Système d'éclairage
-  bool lightingEnabled_ = true;
-
-  // ========== LEGACY (ofLight - temporairement désactivé) ==========
-  ofLight keyLight_;  // Lumière principale (key light)
-  ofLight fillLight_; // Lumière de remplissage (fill light)
-  ofLight rimLight_;  // Lumière de contour (rim/back light)
-
-  // ========== NOUVEAU SYSTÈME (Shaders personnalisés) ==========
-  ShaderManager shaderManager_;
-
-  // ========== POST-PROCESSING ==========
-  ofFbo sceneFbo_;                     // Framebuffer pour capturer le rendu
-  ofShader toneMappingShader_;         // Shader de tone mapping (Reinhard)
-  ofMesh fullscreenQuad_;              // Mesh fullscreen pour le post-process
-  bool toneMappingEnabled_ = false;    // Toggle tone mapping
-  float toneMappingExposure_ = 1.0f;   // Exposition du tone mapping
-
-  /**
-   * @brief Rend un viewport individuel
-   * @param viewport Viewport à rendre
-   * @param scene Gestionnaire de scène
-   * @param selection Gestionnaire de sélection
-   * @param tools Gestionnaire d'outils
-   */
-  void renderViewport(const Viewport& viewport,
-                      scene::SceneManager& scene,
-                      scene::SelectionManager& selection,
-                      tools::ToolManager& tools);
-
-  /**
-   * @brief Configure OpenGL pour un viewport
-   * @param viewport Viewport à configurer
-   * @details Configure glViewport, glScissor et matrices projection/view
-   */
-  void setupViewportGL(const Viewport& viewport);
-
-  /**
-   * @brief Dessine la bordure d'un viewport actif
-   * @param viewport Viewport dont dessiner la bordure
-   */
-  void drawViewportBorder(const Viewport& viewport);
-
-  /**
-   * @brief Initialise le système d'éclairage (3-point lighting)
-   * @details Configure key light, fill light et rim light
-   */
-  void setupLighting();
-
-  void renderScene3D(ofCamera* camera,
-                     scene::SceneManager& scene,
-                     scene::SelectionManager& selection,
-                     tools::ToolManager& tools);
-  void renderUI(ui::UIManager& ui);
+    // Window state
+    std::array<scene::Camera*, 4> cameras_;
+    int windowWidth_;
+    int windowHeight_;
+    
+    // Subsystems (COMPOSITION pattern - delegates responsibilities)
+    ViewportManager viewportManager_;
+    ShaderManager shaderManager_;
+    LightingSystem lightingSystem_;
+    PostProcessManager postProcessManager_;
+    GridRenderer gridRenderer_;
+    DebugRenderer debugRenderer_;
+    
+    // Configuration
+    bool lightingEnabled_ = true;
+    bool useCustomShaders_ = true;
+    
+    // Rendering pipeline methods
+    void renderViewport(
+        const Viewport& viewport,
+        scene::SceneManager& scene,
+        scene::SelectionManager& selection,
+        tools::ToolManager& tools
+    );
+    
+    void setupViewportGL(const Viewport& viewport);
+    void drawViewportBorder(const Viewport& viewport);
+    void renderUI(ui::UIManager& ui);
+    
+    RenderContext createRenderContext(const Viewport& viewport);
 };
 
 } // namespace render

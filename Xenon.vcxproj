@@ -226,6 +226,7 @@
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="src\editor\EditorActions.cpp" />
     <ClCompile Include="src\main.cpp" />
     <ClCompile Include="src\Application.cpp" />
     <ClCompile Include="src\core\EventBus.cpp" />
@@ -250,7 +251,11 @@
     <ClCompile Include="src\primitives\PrimitiveFactory.cpp" />
     <ClCompile Include="src\primitives\utils\Camera.cpp" />
     <ClCompile Include="src\primitives\utils\Light.cpp" />
+    <ClCompile Include="src\render\DebugRenderer.cpp" />
+    <ClCompile Include="src\render\GridRenderer.cpp" />
     <ClCompile Include="src\render\ImageExporter.cpp" />
+    <ClCompile Include="src\render\LightingSystem.cpp" />
+    <ClCompile Include="src\render\PostProcessManager.cpp" />
     <ClCompile Include="src\render\Renderer.cpp" />
     <ClCompile Include="src\render\ResourceCache.cpp" />
     <ClCompile Include="src\render\SequenceExporter.cpp" />
@@ -264,10 +269,13 @@
     <ClCompile Include="src\scene\CameraController.cpp" />
     <ClCompile Include="src\scene\CameraManager.cpp" />
     <ClCompile Include="src\scene\CompositeShapeFactory.cpp" />
+    <ClCompile Include="src\scene\DemoScene.cpp" />
+    <ClCompile Include="src\scene\graph\SceneGraph.cpp" />
     <ClCompile Include="src\scene\GroupManager.cpp" />
     <ClCompile Include="src\scene\GroupNode.cpp" />
     <ClCompile Include="src\scene\Object2D.cpp" />
     <ClCompile Include="src\scene\Object3D.cpp" />
+    <ClCompile Include="src\scene\picking\PickingSystem.cpp" />
     <ClCompile Include="src\scene\SceneFactory.cpp" />
     <ClCompile Include="src\scene\SceneManager.cpp" />
     <ClCompile Include="src\scene\SceneNode.cpp" />
@@ -310,6 +318,7 @@
     <ClInclude Include="src\core\EventSystem.h" />
     <ClInclude Include="src\core\InputManager.h" />
     <ClInclude Include="src\core\events.h" />
+    <ClInclude Include="src\editor\EditorActions.h" />
     <ClInclude Include="src\editor\History.h" />
     <ClInclude Include="src\editor\commands\Command.h" />
     <ClInclude Include="src\editor\commands\CreateObjectCommand.h" />
@@ -332,10 +341,15 @@
     <ClInclude Include="src\primitives\utils\Bounds3D.h" />
     <ClInclude Include="src\primitives\utils\Camera.h" />
     <ClInclude Include="src\primitives\utils\Light.h" />
+    <ClInclude Include="src\render\DebugRenderer.h" />
+    <ClInclude Include="src\render\GridRenderer.h" />
     <ClInclude Include="src\render\ImageExporter.h" />
     <ClInclude Include="src\render\LightingPreset.h" />
+    <ClInclude Include="src\render\LightingSystem.h" />
     <ClInclude Include="src\render\Material.h" />
     <ClInclude Include="src\render\MeshData.h" />
+    <ClInclude Include="src\render\PostProcessManager.h" />
+    <ClInclude Include="src\render\RenderContext.h" />
     <ClInclude Include="src\render\Renderer.h" />
     <ClInclude Include="src\render\ResourceCache.h" />
     <ClInclude Include="src\render\SequenceExporter.h" />
@@ -349,10 +363,13 @@
     <ClInclude Include="src\scene\CameraController.h" />
     <ClInclude Include="src\scene\CameraManager.h" />
     <ClInclude Include="src\scene\CompositeShapeFactory.h" />
+    <ClInclude Include="src\scene\DemoScene.h" />
+    <ClInclude Include="src\scene\graph\SceneGraph.h" />
     <ClInclude Include="src\scene\GroupManager.h" />
     <ClInclude Include="src\scene\GroupNode.h" />
     <ClInclude Include="src\scene\Object2D.h" />
     <ClInclude Include="src\scene\Object3D.h" />
+    <ClInclude Include="src\scene\picking\PickingSystem.h" />
     <ClInclude Include="src\scene\SceneFactory.h" />
     <ClInclude Include="src\scene\SceneManager.h" />
     <ClInclude Include="src\scene\SceneNode.h" />
@@ -484,14 +501,31 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
-    <ResourceCompile Include="icon.rc">
-      <AdditionalOptions Condition="'$(Configuration)|$(Platform)'=='Debug|x64' or '$(Configuration)|$(Platform)'=='Debug|ARM64' or '$(Configuration)|$(Platform)'=='Debug|ARM64EC'">/D_DEBUG %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>$(OF_ROOT)\libs\openFrameworksCompiled\project\vs</AdditionalIncludeDirectories>
-    </ResourceCompile>
-  </ItemGroup>
-  <ItemGroup>
+    <None Include="bin\data\shaders\classic.frag" />
+    <None Include="bin\data\shaders\classic.vert" />
+    <None Include="bin\data\shaders\classic_simple.frag" />
+    <None Include="bin\data\shaders\classic_simple.vert" />
+    <None Include="bin\data\shaders\classic_test.frag" />
+    <None Include="bin\data\shaders\classic_test.vert" />
+    <None Include="bin\data\shaders\debug.frag" />
+    <None Include="bin\data\shaders\debug.vert" />
     <None Include="bin\data\shaders\tonemap.frag" />
     <None Include="bin\data\shaders\tonemap.vert" />
+    <None Include="docs\CLEANUP_AND_REFACTORING_REPORT.md" />
+    <None Include="docs\refactoring\ARCHITECTURE_REFACTORING_ROADMAP.md" />
+    <None Include="docs\refactoring\FRENCH_LOGS_CLEANUP.md" />
+    <None Include="docs\refactoring\IMMEDIATE_REFACTORING_PLAN.md" />
+    <None Include="docs\refactoring\LIGHTING_SYSTEM_DESIGN.md" />
+    <None Include="docs\refactoring\MATERIAL_SYSTEM_DESIGN.md" />
+    <None Include="docs\refactoring\PHASE1_COMPLETE.md" />
+    <None Include="docs\refactoring\PHASE2_PLAN.md" />
+    <None Include="docs\refactoring\REFACTORING_SESSION_SUMMARY.md" />
+    <None Include="docs\refactoring\RENDERING_PIPELINE_DESIGN.md" />
+    <None Include="docs\refactoring\SOLUTION_EXPLORER_COMPLETE.md" />
+    <None Include="docs\refactoring\SOLUTION_EXPLORER_FINAL.md" />
+    <None Include="docs\refactoring\SOLUTION_EXPLORER_ORGANIZATION.md" />
+    <None Include="docs\refactoring\TOPOLOGY_SYSTEM_DESIGN.md" />
+    <None Include="README_SOLUTION_EXPLORER_FIXED.md" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ProjectExtensions>

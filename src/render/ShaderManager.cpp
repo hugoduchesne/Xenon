@@ -16,8 +16,10 @@ bool ShaderManager::setup() {
 
   // Charger le shader Classic
   if (!loadClassicShader()) {
-    ofLogError("ShaderManager") << "❌ Failed to load Classic shader";
-    return false;
+    ofLogWarning("ShaderManager") << "⚠️ Custom shaders not found, falling back to Legacy mode";
+    ofLogWarning("ShaderManager") << "   (Create bin/data/shaders/classic.vert and classic.frag for custom shaders)";
+    currentMode_ = LightingMode::LEGACY;
+    return true; // Return true to allow Legacy mode
   }
 
   // Charger le shader Debug
@@ -33,12 +35,15 @@ bool ShaderManager::setup() {
 }
 
 bool ShaderManager::loadClassicShader() {
+  // ✅ CORRECTION : ofShader::load() cherche automatiquement dans bin/data/
+  // Il faut donc donner juste le nom sans l'extension (OF va chercher .vert et .frag)
   bool success = classicShader_.load("shaders/classic");
 
   if (success) {
     ofLogNotice("ShaderManager") << "✅ Classic shader loaded (Blinn-Phong)";
   } else {
-    ofLogError("ShaderManager") << "❌ Failed to load Classic shader from shaders/classic";
+    ofLogError("ShaderManager") << "❌ Failed to load Classic shader";
+    ofLogError("ShaderManager") << "   Expected files: bin/data/shaders/classic.vert and classic.frag";
   }
 
   return success;
@@ -50,7 +55,8 @@ bool ShaderManager::loadDebugShader() {
   if (success) {
     ofLogNotice("ShaderManager") << "✅ Debug shader loaded (normales en couleurs)";
   } else {
-    ofLogError("ShaderManager") << "❌ Failed to load Debug shader from shaders/debug";
+    ofLogError("ShaderManager") << "❌ Failed to load Debug shader";
+    ofLogError("ShaderManager") << "   Expected files: bin/data/shaders/debug.vert and debug.frag";
   }
 
   return success;

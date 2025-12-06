@@ -117,21 +117,21 @@ void VariantManager::clear() {
 }
 
 void VariantManager::initializeDefaultVariants() {
-  // Récupérer tous les presets
+  // Get all presets
   auto allPresets = Variant::getAllPresets();
 
-  // Enregistrer pour les primitives 3D
+  // Register for 3D primitives
   registerVariants("Sphere", allPresets);
   registerVariants("Cube", allPresets);
 
-  // Enregistrer pour les primitives 2D (tous les presets aussi)
+  // Register for 2D primitives (all presets too)
   registerVariants("Rectangle", allPresets);
   registerVariants("Ellipse", allPresets);
   registerVariants("Polygon", allPresets);
   registerVariants("Star", allPresets);
   registerVariants("Triangle", allPresets);
 
-  // Pour les lignes, seulement les variants adaptés
+  // For lines, only adapted variants
   std::vector<Variant> lineVariants = {Variant::Wireframe(), Variant::Neon(), Variant::Default()};
   registerVariants("Line", lineVariants);
 

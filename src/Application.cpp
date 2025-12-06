@@ -1,23 +1,17 @@
 #include "Application.h"
 
 #include "editor/commands/CreateObjectCommand.h"
-#include "editor/commands/DeleteObjectCommand.h"
-#include "editor/commands/GroupCommand.h"
-#include "editor/commands/UngroupCommand.h"
 #include "primitives/3d/ImportedMesh3D.h"
 #include "primitives/PrimitiveFactory.h"
-#include "render/Material.h"
 #include "render/TextureProcessor.h"
+#include "scene/DemoScene.h"
 #include "scene/GroupNode.h"
 #include "scene/Object2D.h"
-#include "scene/Object3D.h"
-#include "tools/RotateTool.h"
-#include "tools/ScaleTool.h"
 #include "tools/SelectTool.h"
 #include "tools/TranslateTool.h"
+#include "tools/RotateTool.h"
+#include "tools/ScaleTool.h"
 #include "ui/PropertiesPanel.h"
-#include "ui/RenderPanel.h"
-#include "ui/SceneGraphPanel.h"
 #include "ui/ToolsPanel.h"
 
 #include <GLFW/glfw3.h>
@@ -41,64 +35,36 @@ void Application::setup() {
   ofSetWindowTitle("Xenon - 3D Scene Editor");
   ofSetFrameRate(60);
   ofBackground(50);
-
-  // Activer la profondeur 3D
   ofEnableDepthTest();
   ofEnableAlphaBlending();
 
-  // Créer le curseur "main" pour le pan (cache)
+  // Cursor for panning
   handCursor_ = glfwCreateStandardCursor(GLFW_HAND_CURSOR);
 
-  // Caméras déjà initialisées dans CameraManager::CameraManager()
-  // Activer les contrôles souris par défaut
+  // Setup cameras
   cameraManager_.enableMouseInput();
-
-  // Initialiser le renderer avec les 4 caméras
-  std::array<scene::Camera*, 4> cameras = {cameraManager_.getCamera(0),
-                                           cameraManager_.getCamera(1),
-                                           cameraManager_.getCamera(2),
-                                           cameraManager_.getCamera(3)};
+  std::array<scene::Camera*, 4> cameras = {
+      cameraManager_.getCamera(0), cameraManager_.getCamera(1),
+      cameraManager_.getCamera(2), cameraManager_.getCamera(3)};
   renderer_.setup(cameras, ofGetWidth(), ofGetHeight());
 
-  // 1. Configuration des outils
+  // Initialize EditorActions
+  editorActions_ = std::make_unique<EditorActions>(
+      sceneManager_, selectionManager_, groupManager_, toolManager_,
+      cameraManager_, history_, uiManager_, activeViewportCameraIndex_);
+
+  // Setup subsystems
   setupTools();
-
-  // 2. Configuration des événements
   setupEventHandlers();
-
-  // 3. Configuration de l'UI
   setupUI();
 
-  // 4. Création de la scène de démonstration
-  sceneFactory_.createDemoScene();
-
-  // === DEMO: Textured 3D objects + procedural texture ===
-  // 1) Generate procedural Perlin Noise texture and add to cache
-  auto perlinNoise = render::TextureProcessor::generatePerlinNoise(
-      512, 512,      // Size: 512x512
-      8.0f,          // Scale: frequency of the noise
-      6,             // Octaves: number of layers
-      0.5f,          // Persistence: amplitude decay
-      "ProceduralPerlinNoise");
-  resourceCache_.addTexture("procedural:perlin", perlinNoise);
-
-  // ✅ IMPORTANT: Rafraîchir la liste Assets pour que la texture apparaisse
+  // Create demo scene
+  scene::DemoScene::create(sceneManager_, sceneFactory_, resourceCache_);
+  
+  // Refresh asset panel texture list
   if (assetPanel_) {
     assetPanel_->refreshTextureList();
   }
-
-  // 2) Create two 3D primitives and apply textures (via 2D plane proxies)
-  auto spherePlane = primitives::PrimitiveFactory::createRectangle(140, 140, "SpherePlane");
-  spherePlane->setPosition(glm::vec2(-150, 0));
-  spherePlane->setTexture(perlinNoise);
-  sceneManager_.addObject(std::move(spherePlane));
-
-  auto cubePlane = primitives::PrimitiveFactory::createRectangle(140, 140, "CubePlane");
-  cubePlane->setPosition(glm::vec2(150, 0));
-  cubePlane->setTexture(perlinNoise);
-  sceneManager_.addObject(std::move(cubePlane));
-
-  ofLogNotice("Application") << "✅ Demo textures initialized (procedural Perlin noise)";
 }
 
 void Application::setupTools() {
@@ -351,38 +317,17 @@ void Application::setupUI() {
   auto* toolsPanel = dynamic_cast<ui::ToolsPanel*>(uiManager_.getPanel("Tools"));
   if (toolsPanel) {
     toolsPanel->setToolCallback([this](const std::string& toolName) {
-      // "Group" et "Ungroup" sont des actions, pas des outils
       if (toolName == "Group") {
-        // Grouper via commande undo/redo
-        auto selected = selectionManager_.getSelectedObjects();
-        if (selected.size() >= 2) {
-          auto cmd = std::make_unique<editor::GroupCommand>(
-              groupManager_, sceneManager_, selectionManager_, selected);
-          history_.execute(std::move(cmd));
-        }
+        editorActions_->groupSelection();
       } else if (toolName == "Ungroup") {
-        // Dégrouper le groupe sélectionné (s'il y en a un)
-        auto selected = selectionManager_.getSelectedObjects();
-        if (selected.size() == 1) {
-          auto* groupNode = dynamic_cast<scene::GroupNode*>(selected[0]);
-          if (groupNode) {
-            auto cmd = std::make_unique<editor::UngroupCommand>(
-                groupManager_, sceneManager_, selectionManager_, groupNode);
-            history_.execute(std::move(cmd));
-          } else {
-            ofLogWarning("Application") << "L'objet sélectionné n'est pas un groupe";
-          }
-        } else {
-          ofLogWarning("Application") << "Sélectionnez un groupe pour dégrouper";
-        }
+        editorActions_->ungroupSelection();
       } else {
-        toolManager_.setActiveTool(toolName);
+        editorActions_->activateTool(toolName);
       }
     });
 
     toolsPanel->setCreateObjectCallback([this](const std::string& objectType) {
-      glm::vec2 centerPos(0, 0);
-      sceneFactory_.createObject(objectType, centerPos);
+      sceneFactory_.createObject(objectType, glm::vec2(0, 0));
     });
 
     toolsPanel->setLayoutCallback([this](int layoutId) {
@@ -405,59 +350,26 @@ void Application::setupUI() {
         break;
       }
       renderer_.setLayout(layout);
-      ofLogNotice("Application") << "Layout changé: " << layoutId;
     });
 
-    // NOTE: Lighting callback supprimé du ToolsPanel - maintenant géré par RenderPanel
-    // toolsPanel->setLightingCallback([this](bool enabled) {
-    //   renderer_.setLightingEnabled(enabled);
-    //   ofLogNotice("Application") << "Lighting " << (enabled ? "enabled" : "disabled");
-    // });
-
     toolsPanel->setCameraControlCallback([this](const std::string& action, int value) {
-      // Utiliser la caméra du viewport actif (celui sous la souris récemment)
       auto* targetCamera = cameraManager_.getCamera(activeViewportCameraIndex_);
-      if (!targetCamera)
-        return;
+      if (!targetCamera) return;
 
       if (action == "projection") {
-        // Changer projection : 0=Perspective, 1=Orthographique
-        if (value == 0) {
-          targetCamera->setType(scene::CameraType::PERSPECTIVE);
-          ofLogNotice("Application") << "Caméra " << targetCamera->getName() << " : Perspective";
-        } else {
-          targetCamera->setType(scene::CameraType::ORTHOGRAPHIC);
-          ofLogNotice("Application") << "Caméra " << targetCamera->getName() << " : Orthographique";
-        }
+        targetCamera->setType(value == 0 ? scene::CameraType::PERSPECTIVE : scene::CameraType::ORTHOGRAPHIC);
       } else if (action == "view") {
-        // Changer vue : 0=Top, 1=Bottom, 2=Front, 3=Back, 4=Left, 5=Right
         auto* controller = cameraManager_.getController(activeViewportCameraIndex_);
-        scene::CameraController::ViewPreset preset;
+        scene::CameraController::ViewPreset preset = scene::CameraController::ViewPreset::Front;
         switch (value) {
-        case 0:
-          preset = scene::CameraController::ViewPreset::Top;
-          break;
-        case 1:
-          preset = scene::CameraController::ViewPreset::Bottom;
-          break;
-        case 2:
-          preset = scene::CameraController::ViewPreset::Front;
-          break;
-        case 3:
-          preset = scene::CameraController::ViewPreset::Back;
-          break;
-        case 4:
-          preset = scene::CameraController::ViewPreset::Left;
-          break;
-        case 5:
-          preset = scene::CameraController::ViewPreset::Right;
-          break;
-        default:
-          preset = scene::CameraController::ViewPreset::Front;
-          break;
+        case 0: preset = scene::CameraController::ViewPreset::Top; break;
+        case 1: preset = scene::CameraController::ViewPreset::Bottom; break;
+        case 2: preset = scene::CameraController::ViewPreset::Front; break;
+        case 3: preset = scene::CameraController::ViewPreset::Back; break;
+        case 4: preset = scene::CameraController::ViewPreset::Left; break;
+        case 5: preset = scene::CameraController::ViewPreset::Right; break;
         }
         controller->setViewPreset(preset);
-        ofLogNotice("Application") << "Vue de " << targetCamera->getName() << " changée";
       }
     });
   }
@@ -708,16 +620,14 @@ void Application::gotMessage(ofMessage msg) {
 void Application::handlePointerInput(const core::PointerInput& input) {
   glm::vec2 worldPos = screenToWorld(input.pos);
 
-  // ✅ CORRECTION : Toujours permettre les contrôles caméra, sauf sur l'UI
-  // La caméra ne devrait être désactivée que si la souris est sur l'UI
-  // Les contrôles caméra (molette milieu, molette scroll) ne conflictent pas avec les outils
+  // Disable camera controls when over UI
   if (isMouseOverUI(input.pos)) {
     cameraManager_.disableMouseInput();
   } else {
     cameraManager_.enableMouseInput();
   }
 
-  // Si la souris est pressée et bouge, c'est un drag
+  // Forward drag/move to tools
   if (isMouseDown_ && (input.delta.x != 0.0f || input.delta.y != 0.0f)) {
     toolManager_.onMouseDrag(input.pos, worldPos, input.delta, readModifiers());
   } else {
@@ -729,202 +639,34 @@ void Application::handlePointerInput(const core::PointerInput& input) {
 
 void Application::handleInputAction(const core::InputAction& action) {
   glm::vec2 worldPos = screenToWorld(inputManager_.getCurrentPosition());
+  glm::vec2 screenPos = inputManager_.getCurrentPosition();
 
-  switch (action.action) {
-  case core::Action::PrimaryAction:
-    handlePrimarySelectAction(action, worldPos);
-    break;
-
-  case core::Action::Delete:
-    handleDeleteAction();
-    break;
-
-  case core::Action::Undo:
-    if (history_.canUndo()) {
-      history_.undo();
-      // IMPORTANT : Mettre à jour le PropertiesPanel après undo pour synchroniser les sliders
-      auto* propertiesPanel = dynamic_cast<ui::PropertiesPanel*>(uiManager_.getPanel("Properties"));
-      if (propertiesPanel) {
-        propertiesPanel->updateProperties();
-      }
+  // Delegate to EditorActions
+  editorActions_->handleInputAction(action, worldPos, screenPos);
+  
+  // Track mouse state for drag events
+  if (action.action == core::Action::PrimaryAction) {
+    if (action.state == core::ButtonState::Down) {
+      isMouseDown_ = true;
+      lastMousePos_ = worldPos;
+    } else if (action.state == core::ButtonState::Up) {
+      isMouseDown_ = false;
     }
-    break;
-
-  case core::Action::Redo:
-    if (history_.canRedo()) {
-      history_.redo();
-      // IMPORTANT : Mettre à jour le PropertiesPanel après redo pour synchroniser les sliders
-      auto* propertiesPanel = dynamic_cast<ui::PropertiesPanel*>(uiManager_.getPanel("Properties"));
-      if (propertiesPanel) {
-        propertiesPanel->updateProperties();
-      }
-    }
-    break;
-
-  case core::Action::GroupSelectedObjects: {
-    // Grouper via commande undo/redo
-    auto selected = selectionManager_.getSelectedObjects();
-    if (selected.size() >= 2) {
-      auto cmd =
-          std::make_unique<editor::GroupCommand>(groupManager_, sceneManager_, selectionManager_, selected);
-      history_.execute(std::move(cmd));
-    }
-  } break;
-
-  case core::Action::UngroupSelectedObjects: {
-    // ✅ CORRECTION : Dégrouper le groupe sélectionné (Shift+G)
-    auto selected = selectionManager_.getSelectedObjects();
-    if (selected.size() == 1) {
-      auto* groupNode = dynamic_cast<scene::GroupNode*>(selected[0]);
-      if (groupNode) {
-        auto cmd = std::make_unique<editor::UngroupCommand>(
-            groupManager_, sceneManager_, selectionManager_, groupNode);
-        history_.execute(std::move(cmd));
-      } else {
-        ofLogWarning("Application") << "L'objet sélectionné n'est pas un groupe";
-      }
-    } else {
-      ofLogWarning("Application") << "Sélectionnez un seul groupe pour dégrouper";
-    }
-  } break;
-
-  case core::Action::Focus:
-    // Focus la caméra sur la sélection (touche 'f')
-    focusOnSelection();
-    break;
-
-  case core::Action::ActivateSelectTool:
-  case core::Action::ActivateTranslateTool:
-  case core::Action::ActivateRotateTool:
-  case core::Action::ActivateScaleTool:
-    handleToolSelectionAction(action);
-    break;
-
-  default:
-    break;
-  }
-}
-
-void Application::handlePrimarySelectAction(const core::InputAction& action, const glm::vec2& worldPos) {
-  if (action.state == core::ButtonState::Down) {
-    isMouseDown_ = true;
-    lastMousePos_ = worldPos;
-
-    // Utiliser le picking 3D pour SelectTool
-    glm::vec2 screenPos = inputManager_.getCurrentPosition();
-    if (toolManager_.getActiveToolName() == "Select") {
-      auto* selectTool = dynamic_cast<tools::SelectTool*>(toolManager_.getActiveTool());
-      if (selectTool) {
-        selectTool->onMouseDown3D(screenPos, action.mods);
-      } else {
-        toolManager_.onMouseDown(screenPos, worldPos, action.mods);
-      }
-    } else {
-      toolManager_.onMouseDown(screenPos, worldPos, action.mods);
-    }
-  } else if (action.state == core::ButtonState::Up) {
-    isMouseDown_ = false;
-    toolManager_.onMouseUp(worldPos, action.mods);
-  }
-}
-
-void Application::handleDeleteAction() {
-  // Supprimer les objets sélectionnés via commande undo/redo
-  std::vector<scene::SceneObject*> toDelete;
-  for (auto* obj : selectionManager_.getSelection()) {
-    toDelete.push_back(obj);
-  }
-
-  if (!toDelete.empty()) {
-    auto cmd = std::make_unique<editor::DeleteObjectCommand>(sceneManager_, selectionManager_, toDelete);
-    history_.execute(std::move(cmd));
-  }
-}
-
-void Application::focusOnSelection() {
-  auto selected = selectionManager_.getSelection();
-  if (selected.empty()) {
-    ofLogNotice("Application::focusOnSelection") << "Aucun objet sélectionné, focus annulé";
-    return;
-  }
-
-  // Calculer bounding box englobante de tous les objets sélectionnés
-  scene::Bounds3D bounds;
-  for (auto* obj : selected) {
-    // Cast vers Object3D car boundsWorld() est défini là
-    auto* obj3D = dynamic_cast<scene::Object3D*>(obj);
-    if (obj3D) {
-      bounds.expandToInclude(obj3D->boundsWorld());
-    }
-  }
-
-  // Vérifier que la bounding box est valide
-  if (!bounds.isValid()) {
-    ofLogWarning("Application::focusOnSelection") << "Bounds invalides, focus annulé";
-    return;
-  }
-
-  // Focus la caméra du viewport actif (pas forcément la "caméra active" du CameraManager)
-  scene::Camera* activeCamera = cameraManager_.getCamera(activeViewportCameraIndex_);
-  scene::CameraController* activeController = cameraManager_.getController(activeViewportCameraIndex_);
-
-  if (activeCamera && activeController) {
-    activeCamera->focusOnBounds(bounds, 1.2f); // 20% padding
-
-    // IMPORTANT : Synchroniser le contrôleur avec la nouvelle position de la caméra
-    activeController->syncFromCamera();
-
-    ofLogNotice("Application::focusOnSelection")
-        << "Focus sur " << selected.size() << " objet(s) (caméra " << activeViewportCameraIndex_ << ")";
-  } else {
-    ofLogError("Application::focusOnSelection") << "Pas de caméra active";
-  }
-}
-
-void Application::handleToolSelectionAction(const core::InputAction& action) {
-  if (action.state != core::ButtonState::Down)
-    return;
-
-  switch (action.action) {
-  case core::Action::ActivateSelectTool:
-    toolManager_.setActiveTool("Select");
-    break;
-  case core::Action::ActivateTranslateTool:
-    toolManager_.setActiveTool("Translate");
-    break;
-  case core::Action::ActivateRotateTool:
-    toolManager_.setActiveTool("Rotate");
-    break;
-  case core::Action::ActivateScaleTool:
-    toolManager_.setActiveTool("Scale");
-    break;
-  default:
-    break;
   }
 }
 
 // === Utilitaires ===
 
 glm::vec2 Application::screenToWorld(const glm::vec2& screenPos) {
-  // Ray casting 3D : on projette un rayon depuis la caméra à travers le pixel de la souris
-  // et on trouve l'intersection avec le plan Z=0 (où vivent les objets 2D)
-
   auto* camera = cameraManager_.getActiveCameraAsOF();
 
-  // 1. Obtenir le rayon depuis la caméra
   glm::vec3 nearPoint = camera->screenToWorld(glm::vec3(screenPos.x, screenPos.y, 0));
   glm::vec3 farPoint = camera->screenToWorld(glm::vec3(screenPos.x, screenPos.y, 1));
 
   glm::vec3 rayDir = glm::normalize(farPoint - nearPoint);
   glm::vec3 rayOrigin = nearPoint;
 
-  // 2. Intersection avec le plan Z=0
-  // Équation du plan : Z = 0
-  // Équation du rayon : P = rayOrigin + t * rayDir
-  // On résout : rayOrigin.z + t * rayDir.z = 0
-
   if (std::abs(rayDir.z) < 0.0001f) {
-    // Rayon parallèle au plan, pas d'intersection (ne devrait pas arriver en pratique)
     return glm::vec2(rayOrigin.x, rayOrigin.y);
   }
 
@@ -935,9 +677,6 @@ glm::vec2 Application::screenToWorld(const glm::vec2& screenPos) {
 }
 
 bool Application::isMouseOverUI(const glm::vec2& mousePos) const noexcept {
-  // Vérifier si la souris est sur les panneaux UI
-  // Les panneaux sont généralement en haut à gauche et droite
-
   // Panneau Tools (en haut à gauche)
   if (mousePos.x >= 10 && mousePos.x <= 210 && mousePos.y >= 10 && mousePos.y <= 310) {
     return true;
@@ -948,19 +687,12 @@ bool Application::isMouseOverUI(const glm::vec2& mousePos) const noexcept {
     return true;
   }
 
-  // Zone d'info en bas (éviter les clics sur le texte)
+  // Zone d'info en bas
   if (mousePos.y >= ofGetHeight() - 40) {
     return true;
   }
 
   return false;
-}
-
-bool Application::isUsingGizmo(const glm::vec2& worldPos) const noexcept {
-  // Vérifier si on est en train d'utiliser un outil avec gizmo
-  std::string activeTool = toolManager_.getActiveToolName();
-  return (activeTool == "Translate" || activeTool == "Rotate" || activeTool == "Scale")
-         && selectionManager_.hasSelection();
 }
 
 core::Modifiers Application::readModifiers() const noexcept {

@@ -1,6 +1,6 @@
 /**
  * @file ObjLoader.cpp
- * @brief Implémentation du chargeur de modèles 3D
+ * @brief Implementation of 3D model loader
  * @date 2025-01-17
  */
 
@@ -14,10 +14,10 @@ namespace io {
 std::vector<render::MeshData> ObjLoader::loadFromFile(const std::string& path, const LoadSettings& settings) {
   std::vector<render::MeshData> result;
 
-  // 1. Charger avec ofxAssimpModelLoader
+  // 1. Load with ofxAssimpModelLoader
   ofxAssimpModelLoader loader;
 
-  // Configurer les flags d'import Assimp
+  // Configure Assimp import flags
   unsigned int flags = 0;
   if (settings.triangulate) {
     flags |= aiProcess_Triangulate;
@@ -29,32 +29,32 @@ std::vector<render::MeshData> ObjLoader::loadFromFile(const std::string& path, c
     flags |= aiProcess_CalcTangentSpace;
   }
 
-  // Charger le modèle
+  // Load the model
   if (!loader.loadModel(path, flags)) {
-    ofLogError("ObjLoader") << "❌ Échec du chargement: " << path;
+    ofLogError("ObjLoader") << "Failed to load: " << path;
     return result;
   }
 
-  ofLogNotice("ObjLoader") << "📦 Modèle chargé: " << path;
-  ofLogNotice("ObjLoader") << "   Nombre de meshes: " << loader.getNumMeshes();
+  ofLogNotice("ObjLoader") << "Model loaded: " << path;
+  ofLogNotice("ObjLoader") << "   Mesh count: " << loader.getNumMeshes();
 
-  // 2. Extraire chaque mesh
+  // 2. Extract each mesh
   for (int i = 0; i < loader.getNumMeshes(); ++i) {
     ofMesh ofMeshData = loader.getMesh(i);
 
     render::MeshData meshData;
 
-    // Nom du mesh (ou généré automatiquement)
+    // Mesh name (or auto-generated)
     meshData.name = "Mesh_" + std::to_string(i);
 
-    // Copier vertices
+    // Copy vertices
     const auto& ofVertices = ofMeshData.getVertices();
     meshData.vertices.reserve(ofVertices.size());
     for (const auto& v : ofVertices) {
       meshData.vertices.push_back(glm::vec3(v.x, v.y, v.z));
     }
 
-    // Copier normales
+    // Copy normals
     const auto& ofNormals = ofMeshData.getNormals();
     if (!ofNormals.empty()) {
       meshData.normals.reserve(ofNormals.size());
@@ -63,7 +63,7 @@ std::vector<render::MeshData> ObjLoader::loadFromFile(const std::string& path, c
       }
     }
 
-    // Copier UV
+    // Copy UVs
     const auto& ofTexCoords = ofMeshData.getTexCoords();
     if (!ofTexCoords.empty()) {
       meshData.uvs.reserve(ofTexCoords.size());
@@ -72,7 +72,7 @@ std::vector<render::MeshData> ObjLoader::loadFromFile(const std::string& path, c
       }
     }
 
-    // Copier indices
+    // Copy indices
     const auto& ofIndices = ofMeshData.getIndices();
     meshData.indices.reserve(ofIndices.size());
     for (const auto& idx : ofIndices) {
@@ -85,16 +85,16 @@ std::vector<render::MeshData> ObjLoader::loadFromFile(const std::string& path, c
     result.push_back(std::move(meshData));
   }
 
-  // 3. Appliquer transformations (scale, recentrage, etc.)
+  // 3. Apply transformations (scale, recentering, etc.)
   applyTransformations(result, settings);
 
-  ofLogNotice("ObjLoader") << "✅ Import terminé: " << result.size() << " mesh(es)";
+  ofLogNotice("ObjLoader") << "Import complete: " << result.size() << " mesh(es)";
 
   return result;
 }
 
 void ObjLoader::applyTransformations(std::vector<render::MeshData>& meshes, const LoadSettings& settings) {
-  // Calculer bounding box globale pour recentrage et normalisation
+  // Calculate global bounding box for recentering and normalization
   glm::vec3 globalMin(FLT_MAX);
   glm::vec3 globalMax(-FLT_MAX);
 
@@ -108,23 +108,23 @@ void ObjLoader::applyTransformations(std::vector<render::MeshData>& meshes, cons
   glm::vec3 globalSize = globalMax - globalMin;
   float maxDimension = std::max({globalSize.x, globalSize.y, globalSize.z});
 
-  // Calculer le scale de normalisation si demandé
+  // Calculate normalization scale if requested
   float normalizeScale = 1.0f;
   if (settings.normalizeToSize > 0.0f && maxDimension > 0.0f) {
     normalizeScale = settings.normalizeToSize / maxDimension;
-    ofLogNotice("ObjLoader") << "🎯 Normalisation: " << maxDimension << " → " << settings.normalizeToSize
-                             << " unités (scale: " << normalizeScale << "x)";
+    ofLogNotice("ObjLoader") << "Normalization: " << maxDimension << " -> " << settings.normalizeToSize
+                             << " units (scale: " << normalizeScale << "x)";
   }
 
-  // Appliquer transformations sur chaque mesh
+  // Apply transformations on each mesh
   for (auto& mesh : meshes) {
-    // 1. Scaling (unitScale + normalizeScale combinés)
+    // 1. Scaling (unitScale + normalizeScale combined)
     float combinedScale = settings.unitScale * normalizeScale;
     if (combinedScale != 1.0f) {
       scaleMesh(mesh, combinedScale);
     }
 
-    // 2. Recentrage
+    // 2. Recentering
     if (settings.recenterPivot) {
       glm::vec3 offset = -globalCenter * combinedScale;
       for (auto& v : mesh.vertices) {
@@ -132,7 +132,7 @@ void ObjLoader::applyTransformations(std::vector<render::MeshData>& meshes, cons
       }
     }
 
-    // 3. Flip Z (conversion de coordonnées)
+    // 3. Flip Z (coordinate conversion)
     if (settings.flipZ) {
       for (auto& v : mesh.vertices) {
         v.z = -v.z;
@@ -142,19 +142,19 @@ void ObjLoader::applyTransformations(std::vector<render::MeshData>& meshes, cons
       }
     }
 
-    // 4. Flip normales
+    // 4. Flip normals
     if (settings.flipNormals) {
       for (auto& n : mesh.normals) {
         n = -n;
       }
     }
 
-    // Recalculer bounds après transformations
+    // Recalculate bounds after transformations
     mesh.computeBounds();
   }
 
   if (settings.recenterPivot) {
-    ofLogVerbose("ObjLoader") << "🎯 Modèle recentré sur: (0, 0, 0)";
+    ofLogVerbose("ObjLoader") << "Model recentered at: (0, 0, 0)";
   }
 }
 

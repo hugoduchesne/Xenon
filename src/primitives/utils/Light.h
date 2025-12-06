@@ -14,11 +14,11 @@ class Light : public Object3D {
 public:
   explicit Light(LightType type = LightType::POINT, const std::string& name = "Light");
 
-  // Implémentation des méthodes virtuelles
+  // Implementation of virtual methods
   void update(float deltaTime) override;
   void draw() const override;
 
-  // Métadonnées de type (Lot F)
+  // Type metadata (Lot F)
   std::string getTypeIcon() const override {
     return "Light";
   }
@@ -27,7 +27,7 @@ public:
     return ofColor::yellow;
   }
 
-  // Propriétés de la lumière
+  // Light properties
   LightType getType() const {
     return type_;
   }
@@ -52,7 +52,7 @@ public:
     intensity_ = std::max(0.0f, intensity);
   }
 
-  // Propriétés spécifiques aux spots
+  // Spot light specific properties
   float getConeAngle() const {
     return coneAngle_;
   }
@@ -69,7 +69,7 @@ public:
     falloff_ = std::max(0.0f, falloff);
   }
 
-  // Direction pour les lumières directionnelles
+  // Direction for directional lights
   glm::vec3 getDirection() const {
     return direction_;
   }
@@ -82,9 +82,9 @@ private:
   LightType type_;
   ofColor lightColor_ = ofColor::white;
   float intensity_ = 1.0f;
-  float coneAngle_ = 45.0f; // Pour les spots
+  float coneAngle_ = 45.0f; // For spots
   float falloff_ = 1.0f;
-  glm::vec3 direction_ = glm::vec3(0, 0, -1); // Pour les lumières directionnelles
+  glm::vec3 direction_ = glm::vec3(0, 0, -1); // For directional lights
 };
 
 } // namespace scene

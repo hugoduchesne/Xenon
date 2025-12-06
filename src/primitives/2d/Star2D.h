@@ -7,7 +7,7 @@
 namespace scene {
 
 /**
- * @brief Étoile 2D
+ * @brief 2D star primitive
  */
 class Star2D : public Object2D {
 public:
@@ -22,7 +22,7 @@ public:
   scene::Bounds2D boundsLocal2D() const override;
   scene::Bounds2D boundsWorld2D() const;
 
-  // Métadonnées de type (Lot F)
+  // Métadonnées de type
   std::string getTypeIcon() const override {
     return "Star";
   }
@@ -88,7 +88,6 @@ private:
   float outerRadius_;
   float innerRadius_;
 
-  // Helper pour draw() (Lot #3 refactor)
   void drawStar() const;
 };
 

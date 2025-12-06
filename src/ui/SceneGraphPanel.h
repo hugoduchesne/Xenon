@@ -1,11 +1,11 @@
 /**
  * @file SceneGraphPanel.h
- * @brief Panneau affichant le graphe de scène hiérarchique
+ * @brief Panel displaying the hierarchical scene graph
  *
- * @warning ⚠️ STATUS: INACTIVE - Désactivé dans UIManager
- * @note Code fonctionnel et testé (Lot F - Type Registry/Polymorphisme)
- * @note Pour activer : Décommenter dans UIManager::setupDefaultPanels() ligne 176-178
- * @see UIManager.cpp ligne 176
+ * @warning ⚠️ STATUS: INACTIVE - Disabled in UIManager
+ * @note Functional and tested code (Type Registry/Polymorphism)
+ * @note To activate: Uncomment in UIManager::setupDefaultPanels() line 176-178
+ * @see UIManager.cpp line 176
  */
 
 #pragma once
@@ -18,42 +18,42 @@
 
 namespace ui {
 
-// ========== Constantes de SceneGraphPanel (Lot G) ==========
+// ========== SceneGraphPanel Constants ==========
 
-/// @brief Décalage Y pour le titre du panneau (pixels)
+/// @brief Y offset for panel title (pixels)
 constexpr float kSceneGraphTitleOffsetY = 20.0f;
 
-/// @brief Décalage Y pour le début de la liste d'objets (pixels)
+/// @brief Y offset for start of object list (pixels)
 constexpr float kSceneGraphListOffsetY = 40.0f;
 
-/// @brief Hauteur d'un élément dans la liste (pixels)
+/// @brief Height of an item in the list (pixels)
 constexpr float kSceneGraphItemHeight = 25.0f;
 
-/// @brief Rayon de l'icône de type d'objet (pixels)
+/// @brief Radius of object type icon (pixels)
 constexpr float kSceneGraphIconRadius = 4.0f;
 
-/// @brief Décalage X de l'icône depuis le bord gauche (pixels)
+/// @brief X offset of icon from left edge (pixels)
 constexpr float kSceneGraphIconOffsetX = 15.0f;
 
-/// @brief Décalage Y de l'icône depuis le haut de l'élément (pixels)
+/// @brief Y offset of icon from top of item (pixels)
 constexpr float kSceneGraphIconOffsetY = 8.0f;
 
-/// @brief Décalage X du texte depuis le bord gauche (pixels)
+/// @brief X offset of text from left edge (pixels)
 constexpr float kSceneGraphTextOffsetX = 30.0f;
 
-/// @brief Décalage Y du texte depuis le haut de l'élément (pixels)
+/// @brief Y offset of text from top of item (pixels)
 constexpr float kSceneGraphTextOffsetY = 12.0f;
 
-/// @brief Padding horizontal pour les éléments (pixels)
+/// @brief Horizontal padding for items (pixels)
 constexpr float kSceneGraphItemPaddingX = 5.0f;
 
-/// @brief Décalage vertical pour le fond de sélection (pixels)
+/// @brief Vertical offset for selection background (pixels)
 constexpr float kSceneGraphSelectionOffsetY = -2.0f;
 
-/// @brief Padding X pour le panneau entier (pixels)
+/// @brief X padding for entire panel (pixels)
 constexpr float kSceneGraphPanelPaddingX = 10.0f;
 
-/// @brief Padding Y pour les instructions en bas (pixels)
+/// @brief Y padding for bottom instructions (pixels)
 constexpr float kSceneGraphInstructionsOffsetY = 20.0f;
 
 class SceneGraphPanel : public UIPanel {
@@ -75,10 +75,10 @@ private:
   scene::SelectionManager* selectionManager_;
   std::function<void(scene::SceneObject*)> selectionCallback_;
 
-  // Liste des objets dans le graphe
+  // Objects in the graph
   std::vector<scene::SceneObject*> sceneObjects_;
 
-  // État de l'interface
+  // Interface state
   int selectedIndex_;
   bool needsRefresh_;
 
@@ -86,7 +86,7 @@ private:
   void onObjectSelected(int index);
   void onObjectDoubleClicked(int index);
 
-  // Utilitaires
+  // Utilities
   bool isObjectSelected(scene::SceneObject* obj) const;
 };
 

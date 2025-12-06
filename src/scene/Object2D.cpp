@@ -3,6 +3,7 @@
 #include "of3dGraphics.h"
 #include "ofEasyCam.h"
 #include "ofGraphics.h"
+#include "render/Renderer.h" // Pour g_activeShader
 
 namespace scene {
 

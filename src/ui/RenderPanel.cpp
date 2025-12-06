@@ -1,7 +1,6 @@
 /**
  * @file RenderPanel.cpp
- * @brief Implémentation de RenderPanel
- * @date 2025-10-23
+ * @brief Implementation of RenderPanel (REFACTORED)
  */
 
 #include "RenderPanel.h"
@@ -50,23 +49,19 @@ void RenderPanel::setup() {
   classicLabel_.setup("— Classic Parameters —", "");
   guiPanel_.add(&classicLabel_);
 
-  // lightDirParam_.set("Light Direction", glm::vec3(-0.3f, -1.0f, -0.2f), glm::vec3(-2, -2, -2), glm::vec3(2,
-  // 2, 2)); guiPanel_.add(lightDirParam_);
-
   lightColorParam_.set("Light Color", ofColor(255, 255, 255));
   guiPanel_.add(lightColorParam_);
 
-  skyColorParam_.set("Sky", ofColor(153, 166, 191)); // ~0.6, 0.65, 0.75
+  skyColorParam_.set("Sky", ofColor(153, 166, 191));
   guiPanel_.add(skyColorParam_);
 
-  groundColorParam_.set("Ground", ofColor(38, 38, 51)); // ~0.15, 0.15, 0.2
+  groundColorParam_.set("Ground", ofColor(38, 38, 51));
   guiPanel_.add(groundColorParam_);
 
   rimStrengthParam_.set("Rim Light", 0.15f, 0.0f, 0.5f);
   guiPanel_.add(rimStrengthParam_);
 
-  // Listeners pour mettre à jour le shader en temps réel
-  // lightDirParam_.addListener(this, &RenderPanel::onLightDirChanged);
+  // Listeners for real-time shader updates
   lightColorParam_.addListener(this, &RenderPanel::onLightColorChanged);
   skyColorParam_.addListener(this, &RenderPanel::onSkyColorChanged);
   groundColorParam_.addListener(this, &RenderPanel::onGroundColorChanged);
@@ -100,14 +95,14 @@ void RenderPanel::setup() {
   presetDramaticBtn_.addListener(this, &RenderPanel::onPresetDramatic);
   guiPanel_.add(&presetDramaticBtn_);
 
-  // Initialiser les valeurs depuis le ShaderManager
+  // Initialize values from ShaderManager
   updateUIFromShaderManager();
 
   ofLogNotice("RenderPanel") << "✅ Panel configured";
 }
 
 void RenderPanel::update() {
-  // Rien de spécial à faire ici pour l'instant
+  // Nothing special to do here for now
 }
 
 void RenderPanel::draw() {
@@ -128,9 +123,9 @@ void RenderPanel::onReloadShaders() {
   if (renderer_) {
     bool success = renderer_->getShaderManager().reload();
     if (success) {
-      ofLogNotice("RenderPanel") << "✅ Shaders rechargés avec succès";
+      ofLogNotice("RenderPanel") << "✅ Shaders reloaded successfully";
     } else {
-      ofLogError("RenderPanel") << "❌ Échec du rechargement des shaders";
+      ofLogError("RenderPanel") << "❌ Failed to reload shaders";
     }
   }
 }
@@ -143,8 +138,8 @@ void RenderPanel::onLegacyMode() {
 
   if (renderer_) {
     renderer_->getShaderManager().setLightingMode(render::LightingMode::LEGACY);
-    render::g_useCustomShaders = false;  // Désactiver shaders custom
-    renderer_->setLightingEnabled(true); // Activer l'éclairage
+    renderer_->getShaderManager().reload(); // ✅ Force reload after mode change
+    renderer_->setLightingEnabled(true); // Enable legacy lighting
     ofLogNotice("RenderPanel") << "Mode: Legacy (ofLight)";
   }
 }
@@ -157,8 +152,8 @@ void RenderPanel::onClassicMode() {
 
   if (renderer_) {
     renderer_->getShaderManager().setLightingMode(render::LightingMode::CLASSIC);
-    render::g_useCustomShaders = true;    // Activer shaders custom
-    renderer_->setLightingEnabled(false); // Désactiver l'éclairage legacy
+    renderer_->getShaderManager().reload(); // ✅ Force reload after mode change
+    renderer_->setLightingEnabled(true); // ✅ Enable lighting (not disable!)
     applyUIToShaderManager();
     ofLogNotice("RenderPanel") << "Mode: Classic (Blinn-Phong)";
   }
@@ -172,9 +167,9 @@ void RenderPanel::onDebugMode() {
 
   if (renderer_) {
     renderer_->getShaderManager().setLightingMode(render::LightingMode::NORMALS_DEBUG);
-    render::g_useCustomShaders = true;    // Activer shaders custom
-    renderer_->setLightingEnabled(false); // Désactiver l'éclairage legacy
-    ofLogNotice("RenderPanel") << "Mode: Debug (Normales en couleurs)";
+    renderer_->getShaderManager().reload(); // ✅ Force reload after mode change
+    renderer_->setLightingEnabled(true); // ✅ Enable lighting (not disable!)
+    ofLogNotice("RenderPanel") << "Mode: Debug (Normals in colors)";
   }
 }
 
@@ -186,9 +181,9 @@ void RenderPanel::onFlatMode() {
 
   if (renderer_) {
     renderer_->getShaderManager().setLightingMode(render::LightingMode::FLAT);
-    render::g_useCustomShaders = false;   // Pas de shaders
-    renderer_->setLightingEnabled(false); // Désactiver l'éclairage legacy
-    ofLogNotice("RenderPanel") << "Mode: Flat (sans éclairage)";
+    renderer_->getShaderManager().reload(); // ✅ Force reload after mode change
+    renderer_->setLightingEnabled(true); // ✅ Enable lighting (not disable!)
+    ofLogNotice("RenderPanel") << "Mode: Flat (no lighting)";
   }
 }
 
@@ -234,7 +229,7 @@ void RenderPanel::onPresetDramatic() {
   }
 }
 
-// ========== SYNCHRONISATION UI <-> SHADERS ==========
+// ========== UI <-> SHADER SYNCHRONIZATION ==========
 
 void RenderPanel::updateUIFromShaderManager() {
   if (!renderer_)
@@ -242,9 +237,7 @@ void RenderPanel::updateUIFromShaderManager() {
 
   const auto& config = renderer_->getShaderManager().getClassicConfig();
 
-  // Mettre à jour les paramètres UI (sans déclencher les listeners)
-  // lightDirParam_.setWithoutEventNotifications(config.lightDir);
-
+  // Update UI parameters (without triggering listeners)
   ofColor lightCol(config.lightColor.r * 255, config.lightColor.g * 255, config.lightColor.b * 255);
   lightColorParam_.setWithoutEventNotifications(lightCol);
 
@@ -263,9 +256,7 @@ void RenderPanel::applyUIToShaderManager() {
 
   auto& config = renderer_->getShaderManager().getClassicConfig();
 
-  // Appliquer les valeurs UI au ShaderManager
-  // config.lightDir = glm::normalize(lightDirParam_.get());
-
+  // Apply UI values to ShaderManager
   auto lightCol = lightColorParam_.get();
   config.lightColor = glm::vec3(lightCol.r / 255.0f, lightCol.g / 255.0f, lightCol.b / 255.0f);
 
@@ -278,7 +269,7 @@ void RenderPanel::applyUIToShaderManager() {
   config.rimStrength = rimStrengthParam_.get();
 }
 
-// ========== CALLBACKS PARAMÈTRES TEMPS RÉEL ==========
+// ========== REAL-TIME PARAMETER CALLBACKS ==========
 
 void RenderPanel::onLightDirChanged(glm::vec3& value) {
   applyUIToShaderManager();
@@ -304,14 +295,14 @@ void RenderPanel::onRimStrengthChanged(float& value) {
 
 void RenderPanel::onToneMappingToggle(bool& value) {
   if (renderer_) {
-    renderer_->setToneMappingEnabled(value);
+    renderer_->getPostProcessManager().setToneMappingEnabled(value);
     ofLogNotice("RenderPanel") << "Tone Mapping: " << (value ? "ON" : "OFF");
   }
 }
 
 void RenderPanel::onToneMappingExposureChanged(float& value) {
   if (renderer_) {
-    renderer_->setToneMappingExposure(value);
+    renderer_->getPostProcessManager().setExposure(value);
     ofLogVerbose("RenderPanel") << "Tone Mapping Exposure: " << value;
   }
 }

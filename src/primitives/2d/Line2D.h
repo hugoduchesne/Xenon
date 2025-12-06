@@ -7,7 +7,7 @@
 namespace scene {
 
 /**
- * @brief Ligne 2D
+ * @brief 2D line primitive
  */
 class Line2D : public Object2D {
 public:
@@ -19,7 +19,7 @@ public:
   scene::Bounds2D boundsLocal2D() const override;
   scene::Bounds2D boundsWorld2D() const;
 
-  // Métadonnées de type (Lot F)
+  // Métadonnées de type
   std::string getTypeIcon() const override {
     return "Line";
   }

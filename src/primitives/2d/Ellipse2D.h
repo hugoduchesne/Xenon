@@ -7,7 +7,7 @@
 namespace scene {
 
 /**
- * @brief Ellipse 2D
+ * @brief 2D ellipse primitive
  */
 class Ellipse2D : public Object2D {
 public:
@@ -76,7 +76,6 @@ private:
   float radiusX_;
   float radiusY_;
 
-  // Helper pour draw() (Lot #2 refactor)
   void drawEllipse() const;
 };
 

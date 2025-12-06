@@ -6,9 +6,9 @@
 namespace scene {
 
 /**
- * @brief Primitive 3D algorithmique : Cube
+ * @brief Procedural 3D cube primitive
  *
- * Génère un cube procédural sans fichier externe
+ * Generates a procedural cube without external file
  */
 class Cube3D : public Object3D {
 public:
@@ -19,7 +19,6 @@ public:
 
   scene::Bounds3D boundsLocal() const override;
 
-  // Métadonnées de type (Lot F)
   std::string getTypeIcon() const override {
     return "Cube";
   }

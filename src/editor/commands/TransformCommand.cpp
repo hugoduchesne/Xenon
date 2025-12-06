@@ -10,7 +10,7 @@ TransformCommand::TransformCommand(TransformType type,
                                    const std::vector<scene::SceneObject*>& objects,
                                    const glm::vec3& delta)
     : type_(type), sceneManager_(sceneManager), delta_(delta) {
-  // ✅ Sauvegarder les NOMS des objets et leurs états initiaux
+  // ✅ Save the NAMES of the objects and their initial states
   for (auto* obj : objects) {
     objectNames_.push_back(obj->getName());
     initialStates_[obj->getName()] = getObjectState(obj);
@@ -23,7 +23,7 @@ TransformCommand::TransformCommand(TransformType type,
                                    const std::unordered_map<scene::SceneObject*, glm::vec3>& initialStates,
                                    const glm::vec3& delta)
     : type_(type), sceneManager_(sceneManager), delta_(delta) {
-  // ✅ Convertir les états initiaux (pointeurs → noms)
+  // ✅ Convert initial states (pointers → names)
   for (auto* obj : objects) {
     objectNames_.push_back(obj->getName());
     auto it = initialStates.find(obj);
@@ -34,11 +34,11 @@ TransformCommand::TransformCommand(TransformType type,
 }
 
 void TransformCommand::execute() {
-  // ✅ Retrouver les objets par leurs NOMS depuis SceneManager
+  // Retrieve objects by their NAMES from SceneManager
   const auto& allObjects = sceneManager_.getObjects();
 
   for (const auto& objName : objectNames_) {
-    // Chercher l'objet par son nom
+    // Search for object by name
     scene::SceneObject* obj = nullptr;
     for (const auto& objPtr : allObjects) {
       if (objPtr->getName() == objName) {
@@ -48,11 +48,11 @@ void TransformCommand::execute() {
     }
 
     if (!obj) {
-      ofLogWarning("TransformCommand") << "Objet introuvable : " << objName;
+      ofLogWarning("TransformCommand") << "Object not found: " << objName;
       continue;
     }
 
-    // Appliquer le delta depuis l'état initial
+    // Apply delta from initial state
     auto it = initialStates_.find(objName);
     if (it != initialStates_.end()) {
       glm::vec3 newState = it->second + delta_;
@@ -62,11 +62,11 @@ void TransformCommand::execute() {
 }
 
 void TransformCommand::undo() {
-  // ✅ Retrouver les objets par leurs NOMS depuis SceneManager
+  // Retrieve objects by their NAMES from SceneManager
   const auto& allObjects = sceneManager_.getObjects();
 
   for (const auto& objName : objectNames_) {
-    // Chercher l'objet par son nom
+    // Search for object by name
     scene::SceneObject* obj = nullptr;
     for (const auto& objPtr : allObjects) {
       if (objPtr->getName() == objName) {
@@ -76,11 +76,11 @@ void TransformCommand::undo() {
     }
 
     if (!obj) {
-      ofLogWarning("TransformCommand") << "Objet introuvable : " << objName;
+      ofLogWarning("TransformCommand") << "Object not found: " << objName;
       continue;
     }
 
-    // Restaurer l'état initial
+    // Restore initial state
     auto it = initialStates_.find(objName);
     if (it != initialStates_.end()) {
       setObjectState(obj, it->second);
@@ -89,18 +89,18 @@ void TransformCommand::undo() {
 }
 
 bool TransformCommand::merge(const Command* other) {
-  // Tenter de caster vers TransformCommand
+  // Attempt to cast to TransformCommand
   auto* transformCmd = dynamic_cast<const TransformCommand*>(other);
   if (!transformCmd) {
     return false;
   }
 
-  // Vérifier que c'est le même type de transformation
+  // Check if it's the same type of transformation
   if (transformCmd->type_ != type_) {
     return false;
   }
 
-  // ✅ Vérifier que ce sont les mêmes objets (par NOMS)
+  // ✅ Verify that these are the same objects (by NAMES)
   if (transformCmd->objectNames_.size() != objectNames_.size()) {
     return false;
   }
@@ -111,9 +111,9 @@ bool TransformCommand::merge(const Command* other) {
     }
   }
 
-  // Fusion réussie : accumuler le delta
-  // On garde initialStates_ intact (état avant la première transformation)
-  // On met à jour delta_ pour inclure le delta de l'autre commande
+  // Successful merge: accumulate delta
+  // Keep initialStates_ intact (state before first transformation)
+  // Update delta_ to include the delta from other command
   delta_ += transformCmd->delta_;
 
   return true;
