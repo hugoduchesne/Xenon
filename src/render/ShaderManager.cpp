@@ -176,6 +176,12 @@ void ShaderManager::setupClassicUniforms(const glm::mat4& modelMatrix,
   classicShader_.setUniform1f("uSpecular", classicConfig_.specular);
   classicShader_.setUniform1f("uShininess", classicConfig_.shininess);
   classicShader_.setUniform1f("uRimStrength", classicConfig_.rimStrength);
+  
+  // ✅ Camera position for reflections (world space)
+  classicShader_.setUniform3f("uCameraPos", cameraPos);
+  
+  // ✅ Default reflectivity (will be overridden per-object)
+  classicShader_.setUniform1f("uReflectivity", 0.0f);
 }
 
 void ShaderManager::setMaterialUniforms(const glm::vec3& baseColor, float specular, float shininess) {
@@ -188,6 +194,29 @@ void ShaderManager::setMaterialUniforms(const glm::vec3& baseColor, float specul
     classicShader_.setUniform3f("uBaseColor", baseColor);
     classicShader_.setUniform1f("uSpecular", specular);
     classicShader_.setUniform1f("uShininess", shininess);
+    break;
+
+  default:
+    break;
+  }
+}
+
+void ShaderManager::setReflectionUniforms(float reflectivity) {
+  if (!usesShader()) {
+    return;
+  }
+
+  switch (currentMode_) {
+  case LightingMode::CLASSIC:
+    classicShader_.setUniform1f("uReflectivity", reflectivity);
+    
+    // Bind environment cubemap to texture unit 1
+    if (environmentCubemapID_ != 0) {
+      glActiveTexture(GL_TEXTURE1);
+      glBindTexture(GL_TEXTURE_CUBE_MAP, environmentCubemapID_);
+      classicShader_.setUniform1i("uEnvironmentMap", 1); // Texture unit 1
+      glActiveTexture(GL_TEXTURE0); // Reset to default
+    }
     break;
 
   default:

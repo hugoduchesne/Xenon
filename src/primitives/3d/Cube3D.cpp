@@ -3,6 +3,7 @@
 #include "of3dGraphics.h"
 #include "ofGraphics.h"
 #include "render/Renderer.h" // Pour g_activeShader
+#include "render/Texture.h"  // Pour texture support
 
 namespace scene {
 
@@ -32,6 +33,11 @@ void Cube3D::draw() const {
   ofRotateZDeg(glm::degrees(rot.z));
   ofScale(scale);
 
+  // ✅ Bind texture if available
+  if (hasTexture()) {
+    getTexture()->bind();
+  }
+
   // ✅ OPTIMISATION : Utiliser le shader global si disponible
   if (render::g_activeShader) {
     // Mode Custom Shader : Envoyer les uniformes de matériau
@@ -39,6 +45,9 @@ void Cube3D::draw() const {
     float specular = specularColor_.getBrightness() / 255.0f;
 
     render::g_activeShader->setMaterialUniforms(baseColor, specular, shininess_);
+    
+    // ✅ Send reflectivity for environment mapping
+    render::g_activeShader->setReflectionUniforms(reflectivity_);
   } else {
     // Mode sans shader : Juste la couleur
     ofSetColor(color_);
@@ -50,6 +59,11 @@ void Cube3D::draw() const {
   } else {
     ofFill();
     box_.draw();
+  }
+
+  // ✅ Unbind texture
+  if (hasTexture()) {
+    getTexture()->unbind();
   }
 
   ofPopStyle();

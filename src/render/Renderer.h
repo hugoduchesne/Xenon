@@ -11,10 +11,14 @@
 #include "DebugRenderer.h"
 #include "LightingSystem.h"
 #include "PostProcessManager.h"
+#include "SkyboxRenderer.h"
+#include "Cubemap.h"
 #include "RenderContext.h"
 
 #include <array>
+#include <memory>
 #include <string>
+#include <vector>
 
 // Forward declarations
 namespace scene {
@@ -100,6 +104,49 @@ public:
     PostProcessManager& getPostProcessManager() { return postProcessManager_; }
     GridRenderer& getGridRenderer() { return gridRenderer_; }
     DebugRenderer& getDebugRenderer() { return debugRenderer_; }
+    SkyboxRenderer& getSkyboxRenderer() { return skyboxRenderer_; }
+    
+    // Skybox management
+    bool loadSkybox(const std::string& right, const std::string& left,
+                    const std::string& top, const std::string& bottom,
+                    const std::string& front, const std::string& back);
+    
+    /**
+     * @brief Load cubemap from 6 separate files into a specific slot
+     * @param index Cubemap slot (0 or 1)
+     */
+    bool loadCubemap(const std::string& right, const std::string& left,
+                     const std::string& top, const std::string& bottom,
+                     const std::string& front, const std::string& back,
+                     int index);
+    
+    /**
+     * @brief Load skybox from a single atlas image
+     * @param path Path to cubemap atlas (PNG/JPG with 6 faces in horizontal cross layout)
+     * @return true if loading successful
+     */
+    bool loadSkyboxFromAtlas(const std::string& path);
+    
+    /**
+     * @brief Load a second cubemap from atlas (for dual environment mapping)
+     * @param path Path to second cubemap atlas
+     * @param index Cubemap slot index (0 or 1)
+     * @return true if loading successful
+     */
+    bool loadCubemapFromAtlas(const std::string& path, int index = 0);
+    
+    /**
+     * @brief Switch active cubemap for skybox and reflections
+     * @param index Cubemap index (0 or 1)
+     */
+    void setActiveCubemap(int index);
+    
+    /**
+     * @brief Get number of loaded cubemaps
+     */
+    int getCubemapCount() const { return cubemaps_.size(); }
+    
+    bool hasSkybox() const { return skyboxRenderer_.isReady(); }
     
     // Configuration
     void setLightingEnabled(bool enabled) { lightingEnabled_ = enabled; }
@@ -118,6 +165,12 @@ private:
     PostProcessManager postProcessManager_;
     GridRenderer gridRenderer_;
     DebugRenderer debugRenderer_;
+    SkyboxRenderer skyboxRenderer_;
+    std::shared_ptr<Cubemap> cubemap_;
+    
+    // ✅ Support for multiple cubemaps
+    std::vector<std::shared_ptr<Cubemap>> cubemaps_;
+    int activeCubemapIndex_ = 0;
     
     // Configuration
     bool lightingEnabled_ = true;

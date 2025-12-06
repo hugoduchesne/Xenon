@@ -79,6 +79,17 @@ void RenderPanel::setup() {
   toneMappingExposureParam_.addListener(this, &RenderPanel::onToneMappingExposureChanged);
   guiPanel_.add(toneMappingExposureParam_);
 
+  // ========== CUBEMAP / SKYBOX ==========
+  cubemapLabel_.setup("— Cubemap / Skybox —", "");
+  guiPanel_.add(&cubemapLabel_);
+
+  cubemapIndexParam_.set("Active Cubemap", 0, 0, 1);
+  guiPanel_.add(cubemapIndexParam_);
+
+  switchCubemapBtn_.setup("🔄 Switch Cubemap");
+  switchCubemapBtn_.addListener(this, &RenderPanel::onSwitchCubemap);
+  guiPanel_.add(&switchCubemapBtn_);
+
   // ========== PRESETS ==========
   presetsLabel_.setup("— Presets —", "");
   guiPanel_.add(&presetsLabel_);
@@ -226,6 +237,23 @@ void RenderPanel::onPresetDramatic() {
     renderer_->getShaderManager().setClassicConfig(config);
     updateUIFromShaderManager();
     ofLogNotice("RenderPanel") << "Preset: Dramatic";
+  }
+}
+
+void RenderPanel::onSwitchCubemap() {
+  if (ignoreFirstClickSwitchCubemap_) {
+    ignoreFirstClickSwitchCubemap_ = false;
+    return;
+  }
+
+  if (renderer_) {
+    int currentIndex = cubemapIndexParam_.get();
+    int nextIndex = (currentIndex + 1) % 2;  // Toggle between 0 and 1
+    
+    renderer_->setActiveCubemap(nextIndex);
+    cubemapIndexParam_.setWithoutEventNotifications(nextIndex);
+    
+    ofLogNotice("RenderPanel") << "✅ Switched to cubemap " << nextIndex;
   }
 }
 

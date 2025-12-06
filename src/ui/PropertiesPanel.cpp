@@ -70,6 +70,7 @@ void PropertiesPanel::setup() {
   colorSlider3D_.setup("Color", ofColor::white, ofColor::black, ofColor::white);
   specularColorSlider_.setup("Specular", ofColor::white, ofColor::black, ofColor::white);
   shininessSlider_.setup("Shininess", 32, 0, 128);
+  reflectivitySlider_.setup("Reflectivity", 0.0f, 0.0f, 1.0f);  // ✅ NEW
   wireframeToggle_.setup("Wireframe", false);
   showBoundsToggle_.setup("Show Bounds", false);
 
@@ -108,6 +109,7 @@ void PropertiesPanel::setup() {
   rotationZSlider_.addListener(this, &PropertiesPanel::onRotation3DChanged);
   scaleZSlider_.addListener(this, &PropertiesPanel::onScale3DChanged);
   shininessSlider_.addListener(this, &PropertiesPanel::onMaterialChanged);
+  reflectivitySlider_.addListener(this, &PropertiesPanel::onMaterialChanged);  // ✅ NEW
   wireframeToggle_.addListener(this, &PropertiesPanel::onWireframeChanged);
   showBoundsToggle_.addListener(this, &PropertiesPanel::onShowBoundsChanged);
 }
@@ -234,7 +236,8 @@ void PropertiesPanel::updateProperties() {
     colorSlider3D_ = obj3D->getColor();
     specularColorSlider_ = obj3D->getSpecularColor();
     shininessSlider_ = obj3D->getShininess();
-    wireframeToggle_ = obj3D->isWireframe();
+    reflectivitySlider_ = obj3D->getReflectivity();  // ✅ NEW
+    wireframeToggle_.setup("Wireframe", false);
   }
 
   if (hasRectangle2D_) {
@@ -283,6 +286,7 @@ void PropertiesPanel::rebuildPanel() {
     guiPanel_.add(&colorSlider3D_);
     guiPanel_.add(&specularColorSlider_);
     guiPanel_.add(&shininessSlider_);
+    guiPanel_.add(&reflectivitySlider_);  // ✅ NEW
     guiPanel_.add(&wireframeToggle_);
     guiPanel_.add(&showBoundsToggle_);
 
@@ -715,6 +719,7 @@ void PropertiesPanel::onMaterialChanged(float& value) {
 
   auto* obj3D = static_cast<scene::Object3D*>(currentObject_);
   obj3D->setShininess(static_cast<float>(shininessSlider_));
+  obj3D->setReflectivity(static_cast<float>(reflectivitySlider_));  // ✅ NEW
 }
 
 void PropertiesPanel::onWireframeChanged(bool& value) {

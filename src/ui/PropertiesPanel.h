@@ -174,6 +174,7 @@ private:
   ofxColorSlider colorSlider3D_;
   ofxColorSlider specularColorSlider_;
   ofxFloatSlider shininessSlider_;
+  ofxFloatSlider reflectivitySlider_;  // ✅ NEW: Environment reflection intensity
   ofxToggle wireframeToggle_;
   ofxToggle showBoundsToggle_;
 

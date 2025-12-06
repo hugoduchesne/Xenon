@@ -34,7 +34,8 @@ Application::Application()
 void Application::setup() {
   ofSetWindowTitle("Xenon - 3D Scene Editor");
   ofSetFrameRate(60);
-  ofBackground(50);
+  // ✅ Don't set background here - let the renderer handle it (skybox or bgColor)
+  // ofBackground(50);
   ofEnableDepthTest();
   ofEnableAlphaBlending();
 
@@ -60,6 +61,29 @@ void Application::setup() {
 
   // Create demo scene
   scene::DemoScene::create(sceneManager_, sceneFactory_, resourceCache_);
+  
+  // Load skybox cubemaps (2 different environments)
+  // Cubemap 0: Atlas format (horizontal cross)
+  if (renderer_.loadCubemapFromAtlas(ofToDataPath("skybox/daylight.png"), 0)) {
+    ofLogNotice("Application") << "✅ Cubemap 0 chargé: daylight.png (atlas)";
+  } else {
+    ofLogWarning("Application") << "⚠️ Impossible de charger cubemap 0 (fichier manquant ?)";
+  }
+  
+  // Cubemap 1: 6 separate files
+  std::string skyboxDir = ofToDataPath("skybox/");
+  if (renderer_.loadCubemap(
+      skyboxDir + "posx.jpg",  // Right (+X)
+      skyboxDir + "negx.jpg",  // Left (-X)
+      skyboxDir + "posy.jpg",  // Top (+Y)
+      skyboxDir + "negy.jpg",  // Bottom (-Y)
+      skyboxDir + "posz.jpg",  // Front (+Z)
+      skyboxDir + "negz.jpg",  // Back (-Z)
+      1)) {
+    ofLogNotice("Application") << "✅ Cubemap 1 chargé: 6 fichiers séparés (posx, negx, etc.)";
+  } else {
+    ofLogWarning("Application") << "⚠️ Cubemap 1 non trouvé (optionnel)";
+  }
   
   // Refresh asset panel texture list
   if (assetPanel_) {
@@ -126,12 +150,18 @@ void Application::setupUI() {
     }
 
     for (auto* obj : selected) {
-      // Tenter de caster vers Object2D (seul supporté pour l'instant)
+      // Support Object2D
       if (auto* obj2d = dynamic_cast<scene::Object2D*>(obj)) {
         obj2d->setTexture(tex);
-        ofLogNotice("Application") << "✅ Texture '" << tex->getName() << "' appliquée à: " << obj->getName();
-      } else {
-        ofLogWarning("Application") << "⚠️  " << obj->getName() << " n'est pas un Object2D (texture ignorée)";
+        ofLogNotice("Application") << "✅ Texture '" << tex->getName() << "' appliquée à (2D): " << obj->getName();
+      } 
+      // Support Object3D (Cube3D, Sphere3D, etc.)
+      else if (auto* obj3d = dynamic_cast<scene::Object3D*>(obj)) {
+        obj3d->setTexture(tex);
+        ofLogNotice("Application") << "✅ Texture '" << tex->getName() << "' appliquée à (3D): " << obj->getName();
+      } 
+      else {
+        ofLogWarning("Application") << "⚠️  " << obj->getName() << " ne supporte pas les textures";
       }
     }
   });

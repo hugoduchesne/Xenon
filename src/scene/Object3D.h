@@ -5,7 +5,13 @@
 #include "primitives/utils/Bounds3D.h"
 
 #include <glm/glm.hpp>
+#include <memory>
 #include <string>
+
+// Forward declarations
+namespace render {
+class Texture;
+}
 
 namespace scene {
 
@@ -97,6 +103,32 @@ public:
     specularColor_ = color;
   }
 
+  // Texture support (for textured 3D meshes)
+  bool hasTexture() const {
+    return texture_ != nullptr;
+  }
+
+  std::shared_ptr<render::Texture> getTexture() const {
+    return texture_;
+  }
+
+  void setTexture(std::shared_ptr<render::Texture> texture) {
+    texture_ = texture;
+  }
+
+  void clearTexture() {
+    texture_ = nullptr;
+  }
+
+  // Reflection mapping (for environment reflections)
+  float getReflectivity() const {
+    return reflectivity_;
+  }
+
+  void setReflectivity(float reflectivity) {
+    reflectivity_ = glm::clamp(reflectivity, 0.0f, 1.0f);
+  }
+
 protected:
   // Note: Les transformations sont gérées par SceneNode (via getLocal*/setLocal*)
   // Plus besoin de position3D_, rotation3D_, scale3D_ dupliqués !
@@ -107,6 +139,12 @@ protected:
   // Propriétés de matériau
   float shininess_ = 32.0f;
   ofColor specularColor_ = ofColor::white;
+
+  // Texture (optional)
+  std::shared_ptr<render::Texture> texture_;
+  
+  // Reflection mapping (0.0 = no reflection, 1.0 = full mirror)
+  float reflectivity_ = 0.0f;
 };
 
 } // namespace scene

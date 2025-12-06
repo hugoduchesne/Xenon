@@ -251,6 +251,7 @@
     <ClCompile Include="src\primitives\PrimitiveFactory.cpp" />
     <ClCompile Include="src\primitives\utils\Camera.cpp" />
     <ClCompile Include="src\primitives\utils\Light.cpp" />
+    <ClCompile Include="src\render\Cubemap.cpp" />
     <ClCompile Include="src\render\DebugRenderer.cpp" />
     <ClCompile Include="src\render\GridRenderer.cpp" />
     <ClCompile Include="src\render\ImageExporter.cpp" />
@@ -260,6 +261,7 @@
     <ClCompile Include="src\render\ResourceCache.cpp" />
     <ClCompile Include="src\render\SequenceExporter.cpp" />
     <ClCompile Include="src\render\ShaderManager.cpp" />
+    <ClCompile Include="src\render\SkyboxRenderer.cpp" />
     <ClCompile Include="src\render\Texture.cpp" />
     <ClCompile Include="src\render\TextureProcessor.cpp" />
     <ClCompile Include="src\render\Variant.cpp" />
@@ -341,6 +343,7 @@
     <ClInclude Include="src\primitives\utils\Bounds3D.h" />
     <ClInclude Include="src\primitives\utils\Camera.h" />
     <ClInclude Include="src\primitives\utils\Light.h" />
+    <ClInclude Include="src\render\Cubemap.h" />
     <ClInclude Include="src\render\DebugRenderer.h" />
     <ClInclude Include="src\render\GridRenderer.h" />
     <ClInclude Include="src\render\ImageExporter.h" />
@@ -354,6 +357,7 @@
     <ClInclude Include="src\render\ResourceCache.h" />
     <ClInclude Include="src\render\SequenceExporter.h" />
     <ClInclude Include="src\render\ShaderManager.h" />
+    <ClInclude Include="src\render\SkyboxRenderer.h" />
     <ClInclude Include="src\render\Texture.h" />
     <ClInclude Include="src\render\TextureProcessor.h" />
     <ClInclude Include="src\render\Variant.h" />
@@ -511,21 +515,6 @@
     <None Include="bin\data\shaders\debug.vert" />
     <None Include="bin\data\shaders\tonemap.frag" />
     <None Include="bin\data\shaders\tonemap.vert" />
-    <None Include="docs\CLEANUP_AND_REFACTORING_REPORT.md" />
-    <None Include="docs\refactoring\ARCHITECTURE_REFACTORING_ROADMAP.md" />
-    <None Include="docs\refactoring\FRENCH_LOGS_CLEANUP.md" />
-    <None Include="docs\refactoring\IMMEDIATE_REFACTORING_PLAN.md" />
-    <None Include="docs\refactoring\LIGHTING_SYSTEM_DESIGN.md" />
-    <None Include="docs\refactoring\MATERIAL_SYSTEM_DESIGN.md" />
-    <None Include="docs\refactoring\PHASE1_COMPLETE.md" />
-    <None Include="docs\refactoring\PHASE2_PLAN.md" />
-    <None Include="docs\refactoring\REFACTORING_SESSION_SUMMARY.md" />
-    <None Include="docs\refactoring\RENDERING_PIPELINE_DESIGN.md" />
-    <None Include="docs\refactoring\SOLUTION_EXPLORER_COMPLETE.md" />
-    <None Include="docs\refactoring\SOLUTION_EXPLORER_FINAL.md" />
-    <None Include="docs\refactoring\SOLUTION_EXPLORER_ORGANIZATION.md" />
-    <None Include="docs\refactoring\TOPOLOGY_SYSTEM_DESIGN.md" />
-    <None Include="README_SOLUTION_EXPLORER_FIXED.md" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ProjectExtensions>

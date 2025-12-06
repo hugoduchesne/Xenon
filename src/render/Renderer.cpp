@@ -166,7 +166,11 @@ void Renderer::renderViewport(
     // Begin camera rendering
     viewport.camera->begin(viewport.rect);
     
-    // ✅ TWO-PASS RENDERING STRATEGY:
+    // ✅ Clear depth buffer at the start of each viewport
+    glClear(GL_DEPTH_BUFFER_BIT);
+    
+    // ✅ MULTI-PASS RENDERING STRATEGY:
+    // Pass 0: Skybox (if available)
     // Pass 1: Grid (no shader)
     // Pass 2: 3D objects (with shader if enabled)
     // Pass 3: 2D objects (no shader)
@@ -174,6 +178,15 @@ void Renderer::renderViewport(
     
     bool useLighting = lightingEnabled_ && (viewport.camera->getType() == scene::CameraType::PERSPECTIVE);
     bool useShader = useLighting && useCustomShaders_ && shaderManager_.usesShader();
+    
+    // === PASS 0: Skybox (background, before everything) ===
+    if (skyboxRenderer_.isReady() && viewport.camera->getType() == scene::CameraType::PERSPECTIVE) {
+        glm::mat4 viewMatrix = viewport.camera->getModelViewMatrix();
+        glm::mat4 projectionMatrix = viewport.camera->getProjectionMatrix(
+            viewport.rect.width / viewport.rect.height
+        );
+        skyboxRenderer_.draw(viewMatrix, projectionMatrix);
+    }
     
     // === PASS 1: Grid (no shader) ===
     if (viewport.showGrid) {
@@ -189,6 +202,11 @@ void Renderer::renderViewport(
         );
         glm::vec3 cameraPos = viewport.camera->getGlobalPosition();
         glm::mat4 identityMatrix(1.0f);
+        
+        // ✅ Pass environment cubemap to shader for reflections
+        if (cubemap_ && cubemap_->isAllocated()) {
+            shaderManager_.setEnvironmentCubemap(cubemap_->getTextureID());
+        }
         
         shaderManager_.begin(identityMatrix, viewMatrix, projectionMatrix, cameraPos);
         g_activeShader = &shaderManager_;
@@ -277,6 +295,133 @@ RenderContext Renderer::createRenderContext(const Viewport& viewport) {
     context.useCustomShaders = useCustomShaders_;
     context.viewport = viewport.rect;
     return context;
+}
+
+bool Renderer::loadSkybox(const std::string& right, const std::string& left,
+                          const std::string& top, const std::string& bottom,
+                          const std::string& front, const std::string& back) {
+    // Create cubemap
+    cubemap_ = std::make_shared<Cubemap>();
+    
+    if (!cubemap_->loadFromFiles(right, left, top, bottom, front, back)) {
+        ofLogError("Renderer") << "Failed to load skybox cubemap";
+        cubemap_ = nullptr;
+        return false;
+    }
+    
+    // Setup skybox renderer
+    if (!skyboxRenderer_.setup(cubemap_)) {
+        ofLogError("Renderer") << "Failed to setup skybox renderer";
+        cubemap_ = nullptr;
+        return false;
+    }
+    
+    ofLogNotice("Renderer") << "✅ Skybox loaded successfully";
+    return true;
+}
+
+bool Renderer::loadCubemap(const std::string& right, const std::string& left,
+                           const std::string& top, const std::string& bottom,
+                           const std::string& front, const std::string& back,
+                           int index) {
+    // Create cubemap
+    auto cubemap = std::make_shared<Cubemap>();
+    
+    if (!cubemap->loadFromFiles(right, left, top, bottom, front, back)) {
+        ofLogError("Renderer") << "Failed to load cubemap from 6 files";
+        return false;
+    }
+    
+    // Add to cubemaps vector
+    if (index >= static_cast<int>(cubemaps_.size())) {
+        cubemaps_.resize(index + 1);
+    }
+    cubemaps_[index] = cubemap;
+    
+    // If this is the first cubemap, set it as active and setup skybox
+    if (index == 0 || !skyboxRenderer_.isReady()) {
+        cubemap_ = cubemap;
+        activeCubemapIndex_ = index;
+        
+        if (!skyboxRenderer_.setup(cubemap)) {
+            ofLogError("Renderer") << "Failed to setup skybox renderer";
+            return false;
+        }
+    }
+    
+    ofLogNotice("Renderer") << "✅ Cubemap " << index << " loaded from 6 files";
+    return true;
+}
+
+bool Renderer::loadSkyboxFromAtlas(const std::string& path) {
+    // Create cubemap
+    cubemap_ = std::make_shared<Cubemap>();
+    
+    if (!cubemap_->loadFromAtlas(path, "horizontal")) {
+        ofLogError("Renderer") << "Failed to load skybox from atlas: " << path;
+        cubemap_ = nullptr;
+        return false;
+    }
+    
+    // Setup skybox renderer
+    if (!skyboxRenderer_.setup(cubemap_)) {
+        ofLogError("Renderer") << "Failed to setup skybox renderer";
+        cubemap_ = nullptr;
+        return false;
+    }
+    
+    ofLogNotice("Renderer") << "✅ Skybox loaded from atlas: " << path;
+    return true;
+}
+
+bool Renderer::loadCubemapFromAtlas(const std::string& path, int index) {
+    // Create cubemap
+    auto cubemap = std::make_shared<Cubemap>();
+    
+    if (!cubemap->loadFromAtlas(path, "horizontal")) {
+        ofLogError("Renderer") << "Failed to load cubemap from atlas: " << path;
+        return false;
+    }
+    
+    // Add to cubemaps vector
+    if (index >= static_cast<int>(cubemaps_.size())) {
+        cubemaps_.resize(index + 1);
+    }
+    cubemaps_[index] = cubemap;
+    
+    // If this is the first cubemap, set it as active and setup skybox
+    if (index == 0 || !skyboxRenderer_.isReady()) {
+        cubemap_ = cubemap;
+        activeCubemapIndex_ = index;
+        
+        if (!skyboxRenderer_.setup(cubemap)) {
+            ofLogError("Renderer") << "Failed to setup skybox renderer";
+            return false;
+        }
+    }
+    
+    ofLogNotice("Renderer") << "✅ Cubemap " << index << " loaded from atlas: " << path;
+    return true;
+}
+
+void Renderer::setActiveCubemap(int index) {
+    if (index < 0 || index >= static_cast<int>(cubemaps_.size())) {
+        ofLogWarning("Renderer") << "Invalid cubemap index: " << index;
+        return;
+    }
+    
+    if (!cubemaps_[index] || !cubemaps_[index]->isAllocated()) {
+        ofLogWarning("Renderer") << "Cubemap " << index << " not loaded";
+        return;
+    }
+    
+    activeCubemapIndex_ = index;
+    cubemap_ = cubemaps_[index];
+    
+    // Update skybox renderer with new cubemap
+    skyboxRenderer_.setup(cubemap_);
+    
+    ofLogNotice("Renderer") << "✅ Switched to cubemap " << index;
 }
 
 } // namespace render

@@ -84,6 +84,11 @@ private:
   ofxToggle toneMappingToggle_;
   ofParameter<float> toneMappingExposureParam_;
 
+  // --- Cubemap / Skybox ---
+  ofxLabel cubemapLabel_;
+  ofParameter<int> cubemapIndexParam_;  // 0 or 1
+  ofxButton switchCubemapBtn_;
+
   // --- Presets Classic ---
   ofxLabel presetsLabel_;
   ofxButton presetDefaultBtn_;
@@ -99,6 +104,7 @@ private:
   bool ignoreFirstClickPresetDefault_ = true;
   bool ignoreFirstClickPresetSoft_ = true;
   bool ignoreFirstClickPresetDramatic_ = true;
+  bool ignoreFirstClickSwitchCubemap_ = true;  // ✅ NEW
 
   // --- Callbacks internes ---
   void onReloadShaders();
@@ -109,6 +115,7 @@ private:
   void onPresetDefault();
   void onPresetSoft();
   void onPresetDramatic();
+  void onSwitchCubemap();  // ✅ NEW
 
   // Callbacks pour tone mapping
   void onToneMappingToggle(bool& value);

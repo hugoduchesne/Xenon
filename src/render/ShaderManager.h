@@ -111,6 +111,21 @@ public:
   void setMaterialUniforms(const glm::vec3& baseColor, float specular, float shininess);
 
   /**
+   * @brief Configure les uniformes de réflection pour l'objet courant
+   * @param reflectivity Intensité de la réflection (0.0 = mat, 1.0 = miroir)
+   * @pre Le shader doit être actif (begin() appelé)
+   */
+  void setReflectionUniforms(float reflectivity);
+
+  /**
+   * @brief Définit le cubemap d'environnement pour les réflections
+   * @param cubemapTextureID OpenGL texture ID du cubemap
+   */
+  void setEnvironmentCubemap(unsigned int cubemapTextureID) {
+    environmentCubemapID_ = cubemapTextureID;
+  }
+
+  /**
    * @brief Vérifie si le mode actuel nécessite un shader
    * @return true si un shader est utilisé (Classic, MatCap, PBR)
    */
@@ -133,6 +148,9 @@ private:
 
   // Configurations
   ClassicLightingConfig classicConfig_;
+
+  // Environment cubemap for reflections
+  unsigned int environmentCubemapID_ = 0;
 
   /**
    * @brief Charge le shader Classic
